@@ -107,6 +107,20 @@ namespace LastDelivery.Tests
             }
         }
 
+        [TestCase("WindowLit")]
+        [TestCase("ShopWindowLit")]
+        [TestCase("SodiumBulb")]
+        [TestCase("NeonRed")]
+        [TestCase("Headlight")]
+        public void EmissiveGreyboxMaterialsGlow(string name)
+        {
+            // Guards the URP 17.7 behaviour that silently stripped _EMISSION from these.
+            var material = AssetDatabase.LoadAssetAtPath<Material>($"Assets/Art/Greybox/Materials/{name}.mat");
+            Assert.That(material, Is.Not.Null, $"{name}.mat is missing; build the foundation scene first.");
+            Assert.That(material.IsKeywordEnabled("_EMISSION"), Is.True, $"{name} does not emit.");
+            Assert.That(material.GetColor("_EmissionColor").maxColorComponent, Is.GreaterThan(0.5f));
+        }
+
         static UniversalRenderPipelineAsset PipelineFor(string preset)
         {
             int index = System.Array.IndexOf(QualitySettings.names, preset);

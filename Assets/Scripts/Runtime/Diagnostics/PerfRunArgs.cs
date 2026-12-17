@@ -15,6 +15,8 @@ namespace LastDelivery.Diagnostics
         public float Seconds = 30f;
         public string OutputPath;
         public string ScreenshotPath;
+        /// <summary>Extra screenshots spread evenly through the measured run (needs a screenshot path).</summary>
+        public int MidRunShots;
 
         public static PerfRunArgs Parse(IReadOnlyList<string> args)
         {
@@ -45,6 +47,10 @@ namespace LastDelivery.Diagnostics
                         break;
                     case "-ld-screenshot" when value != null:
                         result.ScreenshotPath = value;
+                        i++;
+                        break;
+                    case "-ld-shots" when int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int shots) && shots >= 0:
+                        result.MidRunShots = shots;
                         i++;
                         break;
                 }

@@ -44,7 +44,7 @@ namespace LastDelivery.Tests
             var args = PerfRunArgs.Parse(new[]
             {
                 "LastDelivery.exe", "-ld-perf", "-ld-quality", "Low", "-ld-seconds", "12.5", "-ld-warmup", "2",
-                "-ld-out", "out.json", "-ld-screenshot", "shot.png",
+                "-ld-out", "out.json", "-ld-screenshot", "shot.png", "-ld-shots", "4",
             });
             Assert.That(args.Enabled, Is.True);
             Assert.That(args.Quality, Is.EqualTo("Low"));
@@ -52,6 +52,14 @@ namespace LastDelivery.Tests
             Assert.That(args.WarmupSeconds, Is.EqualTo(2f));
             Assert.That(args.OutputPath, Is.EqualTo("out.json"));
             Assert.That(args.ScreenshotPath, Is.EqualTo("shot.png"));
+            Assert.That(args.MidRunShots, Is.EqualTo(4));
+        }
+
+        [Test]
+        public void MidRunShotsAreNumberedBesideTheFinalShot()
+        {
+            Assert.That(PerfRun.ShotPath("Logs/shot-normal.png", 2).Replace('\\', '/'), Is.EqualTo("Logs/shot-normal-2.png"));
+            Assert.That(PerfRun.ShotPath("shot.png", 1), Is.EqualTo("shot-1.png"));
         }
 
         [Test]

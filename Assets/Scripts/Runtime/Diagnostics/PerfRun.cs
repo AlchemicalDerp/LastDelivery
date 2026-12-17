@@ -79,11 +79,26 @@ namespace LastDelivery.Diagnostics
             int frames = 0;
             float measureStart = Time.unscaledTime;
             var cpu = new FrameStats(Mathf.CeilToInt(args.Seconds * 1000f));
+            bool shoot = !string.IsNullOrEmpty(args.ScreenshotPath) && args.MidRunShots > 0;
+            int shotsTaken = 0, skipSamples = 0;
             while (Time.unscaledTime - measureStart < args.Seconds)
             {
+                float elapsed = Time.unscaledTime - measureStart;
+                if (shoot && shotsTaken < args.MidRunShots &&
+                    elapsed >= args.Seconds * (shotsTaken + 1) / (args.MidRunShots + 1))
+                {
+                    shotsTaken++;
+                    ScreenCapture.CaptureScreenshot(ShotPath(args.ScreenshotPath, shotsTaken));
+                    skipSamples = 3; // the capture's readback stalls a frame or two; keep it out of the stats
+                }
                 if (walker != null)
                     walker.Scripted = ScriptedAt(Time.unscaledTime - start);
                 yield return null;
+                if (skipSamples > 0)
+                {
+                    skipSamples--;
+                    continue;
+                }
                 cpu.Add(Time.unscaledDeltaTime * 1000f);
                 frames++;
             }
@@ -132,6 +147,11 @@ namespace LastDelivery.Diagnostics
 
             Application.Quit();
         }
+
+        /// <summary>"shot.png" and 2 gives "shot-2.png".</summary>
+        public static string ShotPath(string basePath, int index) =>
+            Path.Combine(Path.GetDirectoryName(basePath) ?? "",
+                $"{Path.GetFileNameWithoutExtension(basePath)}-{index}{Path.GetExtension(basePath)}");
 
         PlaceholderWalker.ScriptedInput ScriptedAt(float t) => new PlaceholderWalker.ScriptedInput
         {

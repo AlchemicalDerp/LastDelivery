@@ -108,16 +108,16 @@ namespace LastDelivery.EditorTools
         {
             RenderSettings.skybox = null;
             RenderSettings.ambientMode = AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = new Color(0.035f, 0.045f, 0.07f);
-            RenderSettings.ambientEquatorColor = new Color(0.03f, 0.028f, 0.026f);
-            RenderSettings.ambientGroundColor = new Color(0.015f, 0.013f, 0.012f);
+            RenderSettings.ambientSkyColor = new Color(0.055f, 0.07f, 0.11f);
+            RenderSettings.ambientEquatorColor = new Color(0.045f, 0.042f, 0.04f);
+            RenderSettings.ambientGroundColor = new Color(0.022f, 0.02f, 0.018f);
             RenderSettings.fog = false;
             RenderSettings.defaultReflectionMode = DefaultReflectionMode.Custom;
 
             var moon = new GameObject("Moon").AddComponent<Light>();
             moon.type = LightType.Directional;
             moon.color = Moonlight;
-            moon.intensity = 0.25f;
+            moon.intensity = 0.35f;
             moon.shadows = LightShadows.Soft;
             moon.shadowStrength = 0.8f;
             moon.transform.rotation = Quaternion.Euler(38f, -35f, 0f);
@@ -213,7 +213,7 @@ namespace LastDelivery.EditorTools
                 shopLight.transform.localPosition = new Vector3(facade + side * 1.2f, 2.4f, zCenter);
                 shopLight.type = LightType.Point;
                 shopLight.color = Incandescent;
-                shopLight.intensity = 2.5f;
+                shopLight.intensity = 4f;
                 shopLight.range = 7f;
                 shopLight.shadows = LightShadows.None;
             }
@@ -305,7 +305,7 @@ namespace LastDelivery.EditorTools
             light.spotAngle = 125f;
             light.innerSpotAngle = 70f;
             light.range = 16f;
-            light.intensity = 14f;
+            light.intensity = 22f;
             light.color = Sodium;
             light.shadows = castShadows ? LightShadows.Hard : LightShadows.None;
         }

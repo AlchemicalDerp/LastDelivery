@@ -36,7 +36,9 @@ namespace LastDelivery.EditorTools
             var material = Lit(name, baseColor, 0.6f);
             material.EnableKeyword("_EMISSION");
             material.SetColor("_EmissionColor", emission.linear * intensity);
-            material.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeIndirectEmission;
+            // URP 17.7 re-derives _EMISSION from this flag on import (BaseShaderGUI.SetMaterialKeywords):
+            // without RealtimeDirectEmission the keyword is stripped and the surface stops glowing.
+            material.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeDirectEmission;
             EditorUtility.SetDirty(material);
             return material;
         }
