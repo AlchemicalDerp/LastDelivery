@@ -93,8 +93,8 @@ namespace LastDelivery.EditorTools
             stone = Lit("Stone", new Color(0.32f, 0.30f, 0.27f), 0.3f),
             iron = Lit("CastIron", new Color(0.03f, 0.03f, 0.03f), 0.55f, 0.8f),
             glassDark = Lit("WindowDark", new Color(0.02f, 0.025f, 0.03f), 0.95f),
-            glassLit = Emissive("WindowLit", new Color(0.9f, 0.7f, 0.4f), Incandescent, 1.6f),
-            shopLit = Emissive("ShopWindowLit", new Color(0.9f, 0.75f, 0.5f), Incandescent, 2.4f),
+            glassLit = Emissive("WindowLit", new Color(0.9f, 0.7f, 0.4f), Incandescent, 0.9f),
+            shopLit = Emissive("ShopWindowLit", new Color(0.9f, 0.75f, 0.5f), Incandescent, 1.0f),
             sodiumBulb = Emissive("SodiumBulb", new Color(1f, 0.7f, 0.4f), Sodium, 12f),
             neon = Emissive("NeonRed", new Color(0.6f, 0.05f, 0.05f), new Color(1f, 0.08f, 0.06f), 8f),
             carBody = Lit("CarBlackPaint", new Color(0.015f, 0.015f, 0.018f), 0.88f, 0.5f),
@@ -573,6 +573,13 @@ namespace LastDelivery.EditorTools
             var perf = systems.AddComponent<PerfRun>();
             SetField(perf, "probe", probe);
             SetField(perf, "walker", walker);
+
+            // The timed walk goes up the middle of the street (east lane, clear of the parked car),
+            // looking down the road: the most lights, fog depth and reflections in view.
+            var start = new GameObject("Perf Run Start").transform;
+            start.SetParent(systems.transform, false);
+            start.position = new Vector3(1.5f, 0.05f, -StreetHalfLength + 12f);
+            SetField(perf, "startPoint", start);
         }
     }
 }

@@ -17,6 +17,8 @@ namespace LastDelivery.Diagnostics
     {
         [SerializeField] FrameTimeProbe probe;
         [SerializeField] PlaceholderWalker walker;
+        [Tooltip("Where the walker is moved before the run. Leave empty to start from its spawn.")]
+        [SerializeField] Transform startPoint;
         [Tooltip("Forward input during the run (0-1). Keeps the walk inside the test street.")]
         [SerializeField] float walkInput = 0.55f;
         [Tooltip("Amplitude of the left-right camera sweep in degrees.")]
@@ -63,6 +65,9 @@ namespace LastDelivery.Diagnostics
 
             QualitySettings.vSyncCount = 0;
             Application.targetFrameRate = -1;
+
+            if (walker != null && startPoint != null)
+                walker.Teleport(startPoint.position, startPoint.eulerAngles.y);
 
             float start = Time.unscaledTime;
             if (walker != null)

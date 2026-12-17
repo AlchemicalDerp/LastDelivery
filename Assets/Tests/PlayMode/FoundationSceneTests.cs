@@ -64,6 +64,18 @@ namespace LastDelivery.Tests
         }
 
         [UnityTest]
+        public IEnumerator TeleportPlacesTheWalker()
+        {
+            var walker = Object.FindAnyObjectByType<PlaceholderWalker>();
+            var target = new Vector3(1.5f, 0.05f, -20f);
+            walker.Teleport(target, 90f);
+            yield return null;
+            Vector3 delta = walker.transform.position - target;
+            Assert.That(new Vector2(delta.x, delta.z).magnitude, Is.LessThan(0.05f));
+            Assert.That(walker.Look.Yaw, Is.EqualTo(90f).Within(0.01f));
+        }
+
+        [UnityTest]
         public IEnumerator AimingSwitchesToTheAimCamera()
         {
             var walker = Object.FindAnyObjectByType<PlaceholderWalker>();

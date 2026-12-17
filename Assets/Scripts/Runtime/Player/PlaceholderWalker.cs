@@ -140,6 +140,19 @@ namespace LastDelivery.Player
             Cursor.visible = !locked;
         }
 
+        /// <summary>Moves the walker to a standstill at a position, facing and looking along a yaw.</summary>
+        public void Teleport(Vector3 position, float yaw)
+        {
+            // A CharacterController overwrites transform moves while enabled.
+            controller.enabled = false;
+            transform.SetPositionAndRotation(position, Quaternion.Euler(0f, yaw, 0f));
+            controller.enabled = true;
+            horizontalVelocity = Vector3.zero;
+            verticalVelocity = 0f;
+            bodyYaw = yaw;
+            SetLook(yaw, lookAngles.Pitch);
+        }
+
         /// <summary>Points the view at a yaw and pitch, for scripted starts and tests.</summary>
         public void SetLook(float yaw, float pitch)
         {
