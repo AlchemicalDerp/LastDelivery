@@ -170,6 +170,25 @@ namespace LastDelivery.Tests
             Assert.That(map.FindAction("NextScene"), Is.Not.Null);
         }
 
+        [Test]
+        public void EveryComponentLivesInAFileOfItsOwnName()
+        {
+            // Unity can only save a MonoBehaviour or ScriptableObject in a scene or asset when its
+            // class is in a file with the same name; otherwise it loads as a missing script.
+            var scripted = AssetDatabase.FindAssets("t:MonoScript", new[] { "Assets/Scripts" })
+                .Select(guid => AssetDatabase.LoadAssetAtPath<MonoScript>(AssetDatabase.GUIDToAssetPath(guid)))
+                .Where(script => script != null && script.GetClass() != null)
+                .Select(script => script.GetClass())
+                .ToHashSet();
+            var runtime = typeof(LastDelivery.Combat.Damageable).Assembly;
+            var missing = runtime.GetTypes()
+                .Where(t => !t.IsAbstract && (typeof(MonoBehaviour).IsAssignableFrom(t) || typeof(ScriptableObject).IsAssignableFrom(t)))
+                .Where(t => !scripted.Contains(t))
+                .Select(t => t.FullName)
+                .ToArray();
+            Assert.That(missing, Is.Empty, "These types are not in a file named after them.");
+        }
+
         static UniversalRenderPipelineAsset PipelineFor(string preset)
         {
             int index = System.Array.IndexOf(QualitySettings.names, preset);
