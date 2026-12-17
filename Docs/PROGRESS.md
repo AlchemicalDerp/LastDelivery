@@ -7,8 +7,8 @@ Updated after every milestone: what works, what's stubbed, known bugs, and the s
 | Milestone | State |
 |---|---|
 | 0. Repo setup (docs, git config) | Done |
-| 1. Foundation | Done, waiting for review |
-| 2. On foot and combat | Not started |
+| 1. Foundation | Done, reviewed |
+| 2. On foot and combat | Done, waiting for review |
 | 3. Vehicle | Not started |
 | 4. District | Not started |
 | 5. City life and police | Not started |
@@ -97,7 +97,7 @@ Caveats:
 **Stubbed:** the walker, which has no animation, jump, crouch or cover. Most of the input actions are bound but not used yet; that's Milestone 2.
 
 **Known bugs and limits**
-- **Perf route weaves.** The scripted walk steers relative to the camera, so the ±30° look sweep makes it drift about 2.5 m to each side. Late in the run it reaches the east kerb, where the camera crowds against nearby geometry. Fix it when Milestone 2 brings the real controller: script a world-space path instead.
+- ~~**Perf route weaves.**~~ Fixed in Milestone 2: the scripted walk now steers along a fixed world direction, not the swaying camera.
 - **Reported GPU time.** On the RTX at Low it's a flat 0.31 ms (p95 equals the mean), which looks like a floor in the frame timing API rather than a measurement. Use CPU frame time as the headline number.
 - **Greybox lighting.** It's a first pass. Upper windows are flat emissive slabs with no interiors, and the street lamps light a small pool.
 - **Splashes.** The splash emitter sits at one height, from a single raycast ahead of the camera. Where road and sidewalk meet, ripples float 15 cm above the road or sink into the kerb. A per-particle ground check or a depth-buffer splash shader would fix it; that's a polish item.
@@ -105,6 +105,91 @@ Caveats:
 **For review**
 - Play the build: `Builds/Windows/LastDelivery.exe` on the PC. It isn't committed; rebuild it with `BuildTools.BuildWindows`.
 - Screenshots and perf JSON are in the PC's `Logs/` folder, which isn't committed: `shot-*-rtx-*.png`, `shot-low-igpu-*.png` and `perf-*.json`.
+
+## Milestone 2: on foot and combat
+
+**Works**
+- **The diner fight** (mission beat 5), `Assets/Tests/Scenes/Combat_Diner.unity`, built by `CombatRoomBuilder.Build`. It is the first scene in the build; F10 switches to the rain street.
+  - A greybox diner: counter with stools, six booths, two pillars, a cashier stand, a jukebox, a kitchen behind a swinging door, plate-glass windows onto the street.
+  - Enzo starts outside. Walking in past the door gets him recognised and starts the fight.
+  - Two gunmen get up from the back booth. Two more arrive in a car 8 s later, or as soon as one of the first pair goes down; the car pulls up outside and they come in through the door. One of them carries the Tommy gun.
+  - The owner behind the counter can be intimidated into paying. First aid kits hang on the side wall of the dining room and in the kitchen.
+  - Win or lose, Enter restarts. F5 restarts at any time.
+- **Enzo** (`EnzoController`, `PlayerCombat`) replaces the placeholder walker.
+  - Run, sprint, crouch, and a closer aim view.
+  - **Cover:** Q snaps to the nearest wall, counter, crate, booth or car within reach and slides along it. Low cover crouches him; aiming stands him up to shoot over it. At an edge of high cover, aiming peeks out. Firing without aiming is blind fire, with wide spread. Q again, sprinting away, or pulling away from the wall for a moment leaves cover.
+  - **Melee:** V punches; Shift+V shoves. E grabs someone in reach; walking them into a wall pins them, and V punches whoever is held. E again lets go. Enemies break free after a few seconds, twice as long when pinned. A punch staggers an enemy long enough to grab him.
+  - **Intimidate:** aim a drawn gun at someone without firing. A civilian cowers and, once scared enough, gives in.
+- **Weapons** (data in `Assets/Data/Weapons/`). Few, hard-hitting, slow to reload:
+
+  | | .38 snub-nose | Tommy gun |
+  |---|---|---|
+  | Role | Enzo's concealable starter | Rare and loud; dropped by the heavy |
+  | Damage | 34; three to the body, one to the head | 22 per round |
+  | Rate | Double-action, 150 rpm | 700 rpm |
+  | Ammo | 6 in the cylinder, 18 spare | 50-round drum, 50 spare |
+  | Reload | 0.9 s to open, then 0.5 s per round by hand (3.9 s for six); can be cut short | 3.6 s drum swap |
+
+  Dead men drop their gun. Walking over a gun Enzo already carries takes its ammo; E picks up a new one.
+- **Health.** 100 points. After 4 s without damage it regenerates at 9 per second, but only up to 45%. First aid kits restore the rest. Enemy shots are scaled down against the player (gunman ×0.5, heavy ×0.4) so a fight lasts long enough to use cover.
+- **Enemy AI** (`EnemyBrain`, archetypes in `Assets/Data/Enemies/`).
+  - Picks cover by score: hidden from Enzo, a clear shot when peeking, not too far to run, not claimed by someone else.
+  - A fire cycle: hide, expose, aim, fire a burst, duck back. Only two enemies may shoot at once (attack tokens), so the others reposition or wait.
+  - Suppression: shots landing near an enemy keep him down for longer.
+  - Advances when he has no line of sight for too long. Gets staggered by hits and punches. Calls out reloads and wounds in subtitles.
+  - The nav mesh is baked when the scene loads (`RuntimeNavMesh`), about 20 ms.
+- **HUD** (IMGUI placeholder until Milestone 7): objective and fight timer, health bar with the regeneration cap marked, weapon and ammo, reload progress, interact prompt, subtitles, and a controls card (F1 hides it).
+- **Gunfire feedback:** tracers on the Tommy gun, impact puffs (dust on walls, a darker puff on people), a camera kick that half settles by itself, and procedural gunshot sounds. No muzzle flash yet.
+- **Tests (all passing).**
+  - 83 edit-mode tests. New this milestone: weapon fire rate, spread, magazine and single-round reloads; damage and hit zones; health regeneration and its cap; cover scoring and edges; attack tokens; fear and intimidation; the new layers and glass masks; weapon and enemy data; the build scene list; the debug keys. One more checks that every component is in a file named after it (see Known bugs).
+  - 21 play-mode tests: the 7 on the rain street, and 14 in the diner:
+    - the scene runs without errors, and the nav mesh covers the floor but not the counter;
+    - walking in starts the fight and the gunmen take cover; the car brings two more;
+    - enemies shoot Enzo when he stands in the open;
+    - the revolver kills a man, who drops his gun;
+    - cover snaps to the counter and crouches, slides, stands to aim, and Q leaves it;
+    - high cover peeks out at the edge and allows blind fire;
+    - a first aid kit restores health;
+    - pointing a gun at the owner makes him pay; grabbing him pins him to the shelves;
+    - a punch staggers an enemy so he can be grabbed;
+    - killing everyone wins the room; Enzo dying loses it.
+
+**Controls.** WASD move, mouse look, Shift sprint, C crouch, Q cover (again to leave), right mouse aim, left mouse fire (blind fire from cover), R reload, scroll switch gun, H holster, V punch, Shift+V shove, E grab / let go / first aid / pick up. Aim at someone to intimidate. F5 restart, F10 next test scene, F9 quality, F3 frame stats, F1 hide the controls card.
+
+**Frame time** at 1920×1080, Direct3D 12, on 17 Dec 2026, same CPU as Milestone 1. Each run is 30 s after a 5 s warm-up.
+- Diner: the fight runs with everyone invulnerable, so all four gunmen stay in it. Enzo stands just inside the door, sidesteps, sweeps the view ±25° and fires every half second, reloading when empty.
+- Street: the Milestone 1 walk, now on the real controller.
+
+| Scene | Preset | GPU | Mean | 1% low | p99 | Worst frame | Target | Result |
+|---|---|---|---|---|---|---|---|---|
+| Diner | Normal | RTX 5070 Ti | 573 fps (1.74 ms) | 497 fps | 2.0 ms | 10.3 ms | 60 fps | Pass |
+| Diner | Low | RTX 5070 Ti | 1,409 fps (0.71 ms) | 918 fps | 1.1 ms | 3.8 ms | — | — |
+| Diner | Low | Radeon integrated | 64 fps (15.7 ms) | 57 fps | 17.6 ms | 17.9 ms | 30 fps | Pass |
+| Diner | Normal | Radeon integrated | 11 fps (92 ms) | 10 fps | 105 ms | 111 ms | — | Not a target |
+| Street | Normal | RTX 5070 Ti | 495 fps (2.02 ms) | 340 fps | 2.9 ms | 13.6 ms | 60 fps | Pass |
+| Street | Low | RTX 5070 Ti | 1,391 fps (0.72 ms) | 946 fps | 1.1 ms | 8.1 ms | — | — |
+| Street | Low | Radeon integrated | 71 fps (14.1 ms) | 64 fps | 15.6 ms | 15.9 ms | 30 fps | Pass |
+| Street | Normal | Radeon integrated | 13 fps (76 ms) | 11 fps | 94 ms | 95 ms | — | Not a target |
+
+The Milestone 1 caveats still apply: the RTX is far above mid-range, and the integrated GPU is weaker than most laptops'. The street numbers match Milestone 1, so the real controller and combat systems cost nothing measurable there. The diner's main thread stays under 1 ms on Low with four AI gunmen fighting.
+
+**Stubbed and placeholder**
+- Characters are greybox capsules with a hat, no animation. Crouching lowers the body; death tips the torso over. The hats are cylinders; they should become fedoras when real models arrive.
+- The HUD is IMGUI until the UI pass in Milestone 7.
+- Gunshots are synthesised in code, not recorded. They will be replaced by real sounds.
+- Only the diner owner is set up as a civilian to intimidate; city crowds come in Milestone 5.
+- Gamepad: bound for every action but not tried on real hardware.
+
+**Known bugs and limits**
+- **Aim view crowding.** In the aim view, Enzo's head and hat cover a large part of the left side of the screen (visible in the diner perf screenshots). The aim camera should sit further right or further back. It's a tuning value in `Assets/Data/Player/OnFootConfig.asset`, and I'd rather you judge it in play before changing it.
+- **Scripted runs and recoil.** Recoil only half settles by itself, so anything scripted that fires has to pull the view back down, as a player does. The perf run now does; early runs of it measured the ceiling.
+- **Component file names.** Unity only saves a component whose class sits in a file of the same name. `Damageable` and `Hitbox` started in one file and every character loaded without health. Fixed, and a test now guards it.
+- **Not yet judged by a person:** whether the fight is fun to replay, which is the milestone's bar. The tests show the pieces work; feel needs a human.
+
+**For review**
+- Play `Builds/Windows/LastDelivery.exe` on the PC (not committed; rebuild with `BuildTools.BuildWindows`). The diner opens first.
+- Things worth trying: fighting from the counter vs. the booths; flanking through the kitchen; grabbing a gunman and using him while the others shoot; intimidating the owner; picking up the Tommy gun after the heavy drops it.
+- Screenshots and perf JSON are in the PC's `Logs/` folder: `shot-diner-*.png`, `shot-street-*.png`, `perf-*.json`.
 
 ## Blockers
 
@@ -119,6 +204,11 @@ None.
   - Several pipeline settings have no public setter, so they're set through the asset's serialized fields.
   - Upscaling uses a priority list that defaults to STP with upscaling off.
   - Emission stays on only when the material has the `RealtimeDirectEmission` lighting flag. Without it URP silently removes `_EMISSION` on import.
+- **Milestone 2 combat decisions.**
+  - Damage to the player is scaled per enemy type rather than lowering enemy accuracy, so misses still look close and hits still hurt.
+  - Two attack tokens: no more than two enemies fire at once, so four gunmen pressure Enzo without making every peek fatal.
+  - Layers 10 Characters and 11 Glass. Bullets and sight pass through the diner windows; walking doesn't.
+  - The nav mesh is baked at load rather than saved, so editing a builder never leaves a stale nav mesh behind.
 - **Deferred to Milestone 4:** GPU Resident Drawer and Adaptive Probe Volumes. They pay off with a full district of static geometry, not a single street.
 - **OpenStreetMap attribution.** OSM data is under the ODbL license, so the game's credits must say "© OpenStreetMap contributors" once map import uses it (Milestone 4).
 
@@ -153,9 +243,11 @@ Things that have to be done by hand in the editor or outside the repo.
    ```
    "/c/Program Files/Unity/Hub/Editor/6000.7.0f1/Editor/Unity.exe" -batchmode -quit -projectPath . -executeMethod LastDelivery.EditorTools.ProjectSetup.ConfigureProject -logFile Logs/setup.log
    "/c/Program Files/Unity/Hub/Editor/6000.7.0f1/Editor/Unity.exe" -batchmode -quit -projectPath . -executeMethod LastDelivery.EditorTools.FoundationSceneBuilder.Build -logFile Logs/scene.log
+   "/c/Program Files/Unity/Hub/Editor/6000.7.0f1/Editor/Unity.exe" -batchmode -quit -projectPath . -executeMethod LastDelivery.EditorTools.CombatRoomBuilder.Build -logFile Logs/diner.log
    "/c/Program Files/Unity/Hub/Editor/6000.7.0f1/Editor/Unity.exe" -batchmode -projectPath . -runTests -testPlatform EditMode -testResults Logs/editmode-results.xml -logFile Logs/editmode.log
    "/c/Program Files/Unity/Hub/Editor/6000.7.0f1/Editor/Unity.exe" -batchmode -projectPath . -runTests -testPlatform PlayMode -testResults Logs/playmode-results.xml -logFile Logs/playmode.log
    "/c/Program Files/Unity/Hub/Editor/6000.7.0f1/Editor/Unity.exe" -batchmode -quit -projectPath . -executeMethod LastDelivery.EditorTools.BuildTools.BuildWindows -logFile Logs/build.log
    ```
    Run Configure Project before the first editor session on a fresh clone: it switches the input handler, which only takes effect after the editor restarts.
-5. **Measure the Normal preset on a mid-range GPU** (roughly RTX 3060 or RX 6600 class) when one is available, using the perf-run command above.
+5. **Perf runs** now open the diner by default. Add `-ld-scene Foundation_Weather` to measure the rain street.
+6. **Measure the Normal preset on a mid-range GPU** (roughly RTX 3060 or RX 6600 class) when one is available, using the perf-run command above.
