@@ -139,7 +139,7 @@ Caveats:
   - Advances when he has no line of sight for too long. Gets staggered by hits and punches. Calls out reloads and wounds in subtitles.
   - The nav mesh is baked when the scene loads (`RuntimeNavMesh`), about 20 ms.
 - **HUD** (IMGUI placeholder until Milestone 7): objective and fight timer, health bar with the regeneration cap marked, weapon and ammo, reload progress, interact prompt, subtitles, and a controls card (F1 hides it).
-- **Gunfire feedback:** tracers on the Tommy gun, impact puffs (dust on walls, a darker puff on people), a camera kick that half settles by itself, and procedural gunshot sounds. No muzzle flash yet.
+- **Gunfire feedback:** a muzzle-flash light for 45 ms per shot, tracers on the Tommy gun, impact puffs (dust on walls, a darker puff on people), a camera kick that half settles by itself, and procedural gunshot sounds (a crack, a thump and a short tail).
 - **Tests (all passing).**
   - 83 edit-mode tests. New this milestone: weapon fire rate, spread, magazine and single-round reloads; damage and hit zones; health regeneration and its cap; cover scoring and edges; attack tokens; fear and intimidation; the new layers and glass masks; weapon and enemy data; the build scene list; the debug keys. One more checks that every component is in a file named after it (see Known bugs).
   - 21 play-mode tests: the 7 on the rain street, and 14 in the diner:

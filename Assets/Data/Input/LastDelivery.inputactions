@@ -1090,6 +1090,24 @@
                     "processors": "",
                     "interactions": "",
                     "initialStateCheck": false
+                },
+                {
+                    "name": "ToggleTelemetry",
+                    "type": "Button",
+                    "id": "02e16f50-6de0-5930-bffa-a8c7811addc1",
+                    "expectedControlType": "Button",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
+                },
+                {
+                    "name": "ToggleRain",
+                    "type": "Button",
+                    "id": "c39649b9-b531-5e6b-bcda-0d22872d7500",
+                    "expectedControlType": "Button",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
                 }
             ],
             "bindings": [
@@ -1145,6 +1163,28 @@
                     "processors": "",
                     "groups": "Keyboard&Mouse",
                     "action": "NextScene",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "93250cb3-e0de-5502-9909-a7154af728d0",
+                    "path": "<Keyboard>/f4",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "Keyboard&Mouse",
+                    "action": "ToggleTelemetry",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "a4cb0ce9-05d3-5bd2-8408-195a3f57c59d",
+                    "path": "<Keyboard>/f7",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "Keyboard&Mouse",
+                    "action": "ToggleRain",
                     "isComposite": false,
                     "isPartOfComposite": false
                 }

@@ -97,6 +97,8 @@ MAPS = [
         ("ToggleFrameStats", "Button", "Button", [("<Keyboard>/f3", KM)]),
         ("RestartScene", "Button", "Button", [("<Keyboard>/f5", KM)]),
         ("NextScene", "Button", "Button", [("<Keyboard>/f10", KM)]),
+        ("ToggleTelemetry", "Button", "Button", [("<Keyboard>/f4", KM)]),
+        ("ToggleRain", "Button", "Button", [("<Keyboard>/f7", KM)]),
     ]),
 ]
 

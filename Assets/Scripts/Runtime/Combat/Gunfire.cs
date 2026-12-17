@@ -9,6 +9,8 @@ namespace LastDelivery.Combat
         public Vector3 normal;
         public Collider collider;
         public Damageable target;
+        /// <summary>A car or other object that took the bullet, when it wasn't a character.</summary>
+        public IShootable shootable;
         public HitZone zone;
         public float damage;
         public bool killed;
@@ -21,13 +23,20 @@ namespace LastDelivery.Combat
         public const int PlayerLayer = 8;
         public const int EnvironmentLayer = 9;
         public const int CharactersLayer = 10;
-        /// <summary>Window glass: blocks walking and the nav mesh, not bullets or sight (no shattering yet).</summary>
+        /// <summary>
+        /// Window glass: blocks walking and the nav mesh, not bullets or sight. A bullet breaks any
+        /// <see cref="IBreakable"/> pane it passes through (car windows; the diner's don't break yet).
+        /// </summary>
         public const int GlassLayer = 11;
+        /// <summary>Car bodies: driven, parked or wrecked.</summary>
+        public const int VehiclesLayer = 12;
 
         /// <summary>What a bullet can hit.</summary>
-        public static int ShotMask => (1 << DefaultLayer) | (1 << PlayerLayer) | (1 << EnvironmentLayer) | (1 << CharactersLayer);
-        /// <summary>What blocks sight: solid scenery only, not people or glass.</summary>
-        public static int SightMask => (1 << DefaultLayer) | (1 << EnvironmentLayer);
+        public static int ShotMask => (1 << DefaultLayer) | (1 << PlayerLayer) | (1 << EnvironmentLayer) | (1 << CharactersLayer) | (1 << VehiclesLayer);
+        /// <summary>What blocks sight: solid scenery and cars, not people or glass.</summary>
+        public static int SightMask => (1 << DefaultLayer) | (1 << EnvironmentLayer) | (1 << VehiclesLayer);
+
+        static readonly RaycastHit[] GlassHits = new RaycastHit[8];
 
         static readonly RaycastHit[] Hits = new RaycastHit[32];
 
@@ -52,6 +61,20 @@ namespace LastDelivery.Combat
                 }
             }
             return found;
+        }
+
+        /// <summary>Breaks every pane of breakable glass a bullet passes through on its way.</summary>
+        static void BreakGlassAlong(Vector3 origin, Vector3 direction, float distance, Transform shooter)
+        {
+            int count = Physics.RaycastNonAlloc(origin, direction, GlassHits, distance, 1 << GlassLayer, QueryTriggerInteraction.Collide);
+            for (int i = 0; i < count; i++)
+            {
+                var collider = GlassHits[i].collider;
+                if (shooter != null && collider.transform.IsChildOf(shooter))
+                    continue;
+                if (collider.TryGetComponent(out IBreakable pane) && !pane.IsBroken)
+                    pane.Break(GlassHits[i].point, direction);
+            }
         }
 
         /// <summary>Fires one round and applies its damage.</summary>
@@ -85,9 +108,26 @@ namespace LastDelivery.Combat
                     });
                     result.killed = target.IsDead;
                 }
+                else if (hit.collider.GetComponentInParent<IShootable>() is { } shootable)
+                {
+                    result.shootable = shootable;
+                    result.damage = weapon.DamageAt(hit.distance) * damageScale;
+                    shootable.TakeShot(new DamageInfo
+                    {
+                        amount = result.damage,
+                        point = hit.point,
+                        direction = direction,
+                        source = shooter != null ? shooter.gameObject : null,
+                        zone = HitZone.Body,
+                        kind = DamageKind.Bullet,
+                        force = weapon.impactForce,
+                    }, hit.collider);
+                }
                 if (hit.rigidbody != null && !hit.rigidbody.isKinematic)
                     hit.rigidbody.AddForceAtPosition(direction * weapon.impactForce, hit.point, ForceMode.Impulse);
             }
+
+            BreakGlassAlong(origin, direction, Vector3.Distance(origin, result.end), shooter);
 
             CombatEvents.RaiseShot(new ShotEvent
             {

@@ -85,6 +85,7 @@ namespace LastDelivery.Core
             AI.AttackTokens.Reset();
             UI.Subtitles.Clear();
             UI.Barks.Reset();
+            Weather.WeatherState.Reset();
         }
 
         public static int FindByName(string name)

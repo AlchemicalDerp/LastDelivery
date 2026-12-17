@@ -132,7 +132,7 @@ namespace LastDelivery.Player
         public bool CanBlindFire => InCover && !IsAiming && (coverSpot.isLow || edgeSide != 0);
 
         float Radius => controller.radius;
-        static int CoverMask => (1 << Gunfire.DefaultLayer) | (1 << Gunfire.EnvironmentLayer);
+        static int CoverMask => (1 << Gunfire.DefaultLayer) | (1 << Gunfire.EnvironmentLayer) | (1 << Gunfire.VehiclesLayer);
 
         void Awake()
         {

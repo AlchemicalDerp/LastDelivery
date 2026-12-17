@@ -74,6 +74,7 @@ namespace LastDelivery.Weather
             }
 
             Shader.SetGlobalFloat(WetnessId, intensity);
+            WeatherState.Wetness = intensity;
         }
     }
 }
