@@ -1,0 +1,47 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1065043be0424e08a25447d25cf6dd0e, type: 3}
+  m_Name: TommyGun
+  m_EditorClassIdentifier: LastDelivery.Runtime::LastDelivery.Combat.WeaponDefinition
+  id: tommygun
+  displayName: Tommy Gun
+  concealable: 0
+  fireMode: 1
+  roundsPerMinute: 700
+  magazineSize: 50
+  startingReserve: 50
+  maxReserve: 100
+  damage: 22
+  headMultiplier: 2.5
+  limbMultiplier: 0.7
+  falloffStart: 12
+  falloffEnd: 30
+  minDamageScale: 0.5
+  range: 90
+  impactForce: 4
+  aimSpreadDeg: 1.2
+  hipSpreadDeg: 3.5
+  blindFireSpreadDeg: 9
+  bloomPerShotDeg: 0.5
+  maxBloomDeg: 6
+  bloomRecoveryDegPerSec: 8
+  movingSpreadMultiplier: 1.4
+  recoilPitchDeg: 0.9
+  recoilYawDeg: 0.6
+  reloadStyle: 0
+  reloadTime: 3.6
+  reloadPerRoundTime: 0.45
+  equipTime: 0.6
+  noiseRadius: 80
+  loudness: 1
+  body: 0.8
+  tracer: 1

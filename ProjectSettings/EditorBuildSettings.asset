@@ -6,6 +6,9 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
+    path: Assets/Tests/Scenes/Combat_Diner.unity
+    guid: 4c21154aa5d007247b5cb47253321d09
+  - enabled: 1
     path: Assets/Tests/Scenes/Foundation_Weather.unity
     guid: 996648ab213b70147bebe5cf48aedd02
   m_configObjects: {}

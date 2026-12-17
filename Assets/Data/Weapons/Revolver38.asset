@@ -1,0 +1,47 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1065043be0424e08a25447d25cf6dd0e, type: 3}
+  m_Name: Revolver38
+  m_EditorClassIdentifier: LastDelivery.Runtime::LastDelivery.Combat.WeaponDefinition
+  id: revolver38
+  displayName: .38 Snub-Nose
+  concealable: 1
+  fireMode: 0
+  roundsPerMinute: 150
+  magazineSize: 6
+  startingReserve: 18
+  maxReserve: 36
+  damage: 34
+  headMultiplier: 3
+  limbMultiplier: 0.7
+  falloffStart: 10
+  falloffEnd: 25
+  minDamageScale: 0.55
+  range: 80
+  impactForce: 5
+  aimSpreadDeg: 0.5
+  hipSpreadDeg: 2.8
+  blindFireSpreadDeg: 8
+  bloomPerShotDeg: 1.6
+  maxBloomDeg: 5
+  bloomRecoveryDegPerSec: 6
+  movingSpreadMultiplier: 1.5
+  recoilPitchDeg: 3.2
+  recoilYawDeg: 0.8
+  reloadStyle: 1
+  reloadTime: 0.9
+  reloadPerRoundTime: 0.5
+  equipTime: 0.35
+  noiseRadius: 55
+  loudness: 0.85
+  body: 0.45
+  tracer: 0

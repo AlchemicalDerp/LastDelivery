@@ -1,0 +1,47 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 244a7a904abe490e8571e16d1c57836c, type: 3}
+  m_Name: Gunman
+  m_EditorClassIdentifier: LastDelivery.Runtime::LastDelivery.AI.EnemyArchetype
+  displayName: Gunman
+  weapon: {fileID: 11400000, guid: be5a3d0bf3f629b4380b2a61a34929a5, type: 2}
+  health: 100
+  damageToPlayerScale: 0.5
+  sightRange: 30
+  sightHalfAngle: 70
+  reactionTime: 0.6
+  runSpeed: 3.8
+  walkSpeed: 1.8
+  preferredRange: 8
+  coverSearchRadius: 16
+  spreadMultiplier: 2
+  firstBurstExtraSpread: 3
+  aimTime: 0.55
+  burstMin: 1
+  burstMax: 3
+  hideTime: {x: 1.4, y: 2.6}
+  courage: 3
+  suppressionDecayPerSec: 1.2
+  breakFreeTime: 3
+  alertLines:
+  - It's him!
+  - That's the one. Get him!
+  - Over there!
+  reloadLines:
+  - Reloading!
+  - Cover me, I'm empty!
+  hurtLines:
+  - I'm hit!
+  - Ahh, my arm!
+  flankLines:
+  - He's coming around!
+  - Watch the side!

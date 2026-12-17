@@ -1,0 +1,43 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 244a7a904abe490e8571e16d1c57836c, type: 3}
+  m_Name: Heavy
+  m_EditorClassIdentifier: LastDelivery.Runtime::LastDelivery.AI.EnemyArchetype
+  displayName: Heavy
+  weapon: {fileID: 11400000, guid: 93b6361f0f5bf414e865ab64e5b753b1, type: 2}
+  health: 130
+  damageToPlayerScale: 0.4
+  sightRange: 30
+  sightHalfAngle: 70
+  reactionTime: 0.7
+  runSpeed: 3.4
+  walkSpeed: 1.8
+  preferredRange: 10
+  coverSearchRadius: 16
+  spreadMultiplier: 1.6
+  firstBurstExtraSpread: 4
+  aimTime: 0.7
+  burstMin: 5
+  burstMax: 9
+  hideTime: {x: 2, y: 3.2}
+  courage: 4
+  suppressionDecayPerSec: 1.2
+  breakFreeTime: 3
+  alertLines:
+  - Keep his head down!
+  - In there! Go!
+  reloadLines:
+  - Changing drums!
+  hurtLines:
+  - Damn it!
+  flankLines:
+  - He's moving!
