@@ -127,7 +127,7 @@ namespace LastDelivery.EditorTools
             agent.radius = ProjectSetup.AgentRadius;
             agent.height = 1.8f;
             agent.baseOffset = 0f;
-            agent.obstacleAvoidanceType = ObstacleAvoidanceType.MedianQualityObstacleAvoidance;
+            agent.obstacleAvoidanceType = ObstacleAvoidanceType.MedQualityObstacleAvoidance;
             agent.enabled = false; // enabled by the brain once the nav mesh is baked
 
             var brain = root.AddComponent<EnemyBrain>();
