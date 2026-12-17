@@ -27,6 +27,8 @@ namespace LastDelivery.Diagnostics
         [SerializeField] float walkInput = 0.55f;
         [Tooltip("Amplitude of the left-right camera sweep in degrees.")]
         [SerializeField] float sweepDegrees = 30f;
+        [Tooltip("Combat scene: the view pitch held through the run, so recoil doesn't walk it into the ceiling.")]
+        [SerializeField] float combatPitch = 4f;
 
         [Serializable]
         public struct Result
@@ -84,6 +86,14 @@ namespace LastDelivery.Diagnostics
             {
                 foreach (var d in FindObjectsByType<Damageable>(FindObjectsInactive.Include))
                     d.Invulnerable = true;
+                if (walker != null)
+                {
+                    walker.SetLook(moveYaw, combatPitch);
+                    gunner = walker.GetComponent<PlayerCombat>();
+                    if (gunner != null)
+                        foreach (var weapon in gunner.Carried)
+                            weapon.InfiniteReserve = true;
+                }
                 var director = FindAnyObjectByType<Game.CombatRoomDirector>();
                 if (director != null)
                     director.BeginForPerfRun();
@@ -187,6 +197,7 @@ namespace LastDelivery.Diagnostics
 
         float moveYaw;
         float nextShot;
+        PlayerCombat gunner;
 
         EnzoController.ScriptedInput ScriptedAt(float t)
         {
@@ -198,14 +209,21 @@ namespace LastDelivery.Diagnostics
                     // Relative to the start direction, not the swaying camera, so the route stays straight.
                     move = new Vector2(0f, walkInput), moveYaw = moveYaw, lookDegreesPerSecond = look,
                 };
-            // Combat: sidestep slowly, aim, and fire a shot every half second in 3-second bursts.
+            // Combat: sidestep slowly, aim, and fire a shot every half second in 3-second bursts,
+            // reloading when empty. A player pulls the view back down after recoil; do the same by
+            // steering the pitch back to where it started.
             bool press = t % 4f > 1f && t >= nextShot;
             if (press)
                 nextShot = t + 0.5f;
+            var weapon = gunner != null ? gunner.Current : null;
+            bool reload = weapon != null && weapon.IsEmpty && !weapon.IsReloading;
+            bool reloading = weapon != null && weapon.IsReloading;
+            if (walker != null)
+                look.y = Mathf.Clamp((combatPitch - walker.Look.Pitch) * 4f, -60f, 60f);
             return new EnzoController.ScriptedInput
             {
                 move = new Vector2(0.4f * Mathf.Sin(0.5f * t), 0f), moveYaw = moveYaw, lookDegreesPerSecond = look,
-                aim = true, firePressed = press,
+                aim = true, firePressed = press && !reload && !reloading, reloadPressed = reload,
             };
         }
     }
