@@ -1,0 +1,112 @@
+using System.Linq;
+using LastDelivery.Core;
+using LastDelivery.Rendering;
+using NUnit.Framework;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
+
+namespace LastDelivery.Tests
+{
+    /// <summary>Guards the settings Milestone 1 depends on, so a stray editor change shows up as a failing test.</summary>
+    public class ProjectConfigTests
+    {
+        const string InputActionsPath = "Assets/Data/Input/LastDelivery.inputactions";
+
+        [Test]
+        public void ColorSpaceIsLinear() => Assert.That(PlayerSettings.colorSpace, Is.EqualTo(ColorSpace.Linear));
+
+        [Test]
+        public void AssetsSerializeAsText() =>
+            Assert.That(EditorSettings.serializationMode, Is.EqualTo(SerializationMode.ForceText));
+
+        [Test]
+        public void MetaFilesAreVisible() => Assert.That(VersionControlSettings.mode, Is.EqualTo("Visible Meta Files"));
+
+        [Test]
+        public void InputSystemIsTheActiveInputHandler()
+        {
+            var settings = new SerializedObject(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/ProjectSettings.asset")[0]);
+            Assert.That(settings.FindProperty("activeInputHandler").intValue, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void ExactlyTheTwoPresetsExistWithTheirOwnPipelines()
+        {
+            Assert.That(QualitySettings.names, Is.EqualTo(new[] { QualityPresets.Normal, QualityPresets.Low }));
+            var normal = PipelineFor(QualityPresets.Normal);
+            var low = PipelineFor(QualityPresets.Low);
+            Assert.That(normal, Is.Not.Null);
+            Assert.That(low, Is.Not.Null);
+            Assert.That(low, Is.Not.SameAs(normal));
+            Assert.That(low.renderScale, Is.LessThan(normal.renderScale));
+            Assert.That(low.supportsAdditionalLightShadows, Is.False);
+        }
+
+        [Test]
+        public void BothPresetsUseForwardPlusWithFog()
+        {
+            foreach (string preset in new[] { QualityPresets.Normal, QualityPresets.Low })
+            {
+                var renderer = RendererFor(preset);
+                var mode = new SerializedObject(renderer).FindProperty("m_RenderingMode").intValue;
+                Assert.That(mode, Is.EqualTo((int)RenderingMode.ForwardPlus), preset);
+                var fog = renderer.rendererFeatures.OfType<VolumetricFogFeature>().SingleOrDefault();
+                Assert.That(fog, Is.Not.Null, $"{preset} is missing the fog feature.");
+                Assert.That(fog.Shader, Is.Not.Null, $"{preset} fog feature has no shader.");
+            }
+        }
+
+        [Test]
+        public void OnlyNormalHasScreenSpaceReflections()
+        {
+            Assert.That(RendererFor(QualityPresets.Normal).rendererFeatures.OfType<ScreenSpaceReflectionRendererFeature>().Count(), Is.EqualTo(1));
+            Assert.That(RendererFor(QualityPresets.Low).rendererFeatures.OfType<ScreenSpaceReflectionRendererFeature>().Count(), Is.Zero);
+        }
+
+        [Test]
+        public void LowFogIsCheaperThanNormal()
+        {
+            var normal = RendererFor(QualityPresets.Normal).rendererFeatures.OfType<VolumetricFogFeature>().Single().Quality;
+            var low = RendererFor(QualityPresets.Low).rendererFeatures.OfType<VolumetricFogFeature>().Single().Quality;
+            Assert.That(low.resolutionDivisor, Is.GreaterThan(normal.resolutionDivisor));
+            Assert.That(low.stepCount, Is.LessThan(normal.stepCount));
+        }
+
+        [Test]
+        public void InputMapHasEveryActionBoundForKeyboardAndGamepad()
+        {
+            var asset = AssetDatabase.LoadAssetAtPath<InputActionAsset>(InputActionsPath);
+            Assert.That(asset, Is.Not.Null);
+            foreach (string mapName in new[] { "OnFoot", "Vehicle" })
+            {
+                var map = asset.FindActionMap(mapName, throwIfNotFound: true);
+                foreach (var action in map.actions)
+                {
+                    // Look and LookStick are split by device on purpose; each covers one scheme.
+                    if (action.name is "Look" or "LookStick")
+                        continue;
+                    var groups = action.bindings.Select(b => b.groups ?? "").ToArray();
+                    Assert.That(groups.Any(g => g.Contains("Keyboard&Mouse")), $"{mapName}/{action.name} has no keyboard binding.");
+                    Assert.That(groups.Any(g => g.Contains("Gamepad")), $"{mapName}/{action.name} has no gamepad binding.");
+                }
+            }
+        }
+
+        static UniversalRenderPipelineAsset PipelineFor(string preset)
+        {
+            int index = System.Array.IndexOf(QualitySettings.names, preset);
+            Assert.That(index, Is.GreaterThanOrEqualTo(0), $"No quality level named {preset}.");
+            return QualitySettings.GetRenderPipelineAssetAt(index) as UniversalRenderPipelineAsset;
+        }
+
+        static UniversalRendererData RendererFor(string preset)
+        {
+            var pipeline = PipelineFor(preset);
+            return (UniversalRendererData)new SerializedObject(pipeline)
+                .FindProperty("m_RendererDataList").GetArrayElementAtIndex(0).objectReferenceValue;
+        }
+    }
+}

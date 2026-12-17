@@ -1,0 +1,143 @@
+using System;
+using System.Collections;
+using System.IO;
+using LastDelivery.Core;
+using LastDelivery.Player;
+using UnityEngine;
+
+namespace LastDelivery.Diagnostics
+{
+    /// <summary>
+    /// Automated performance run for a built player. Started from the command line (see
+    /// <see cref="PerfRunArgs"/>), it applies a quality preset, walks the player down the street
+    /// with a slow camera sweep, records frame times with vsync off, saves a screenshot and a
+    /// JSON summary, then quits. Does nothing in a normal launch.
+    /// </summary>
+    public sealed class PerfRun : MonoBehaviour
+    {
+        [SerializeField] FrameTimeProbe probe;
+        [SerializeField] PlaceholderWalker walker;
+        [Tooltip("Forward input during the run (0-1). Keeps the walk inside the test street.")]
+        [SerializeField] float walkInput = 0.55f;
+        [Tooltip("Amplitude of the left-right camera sweep in degrees.")]
+        [SerializeField] float sweepDegrees = 30f;
+
+        [Serializable]
+        public struct Result
+        {
+            public string quality;
+            public string gpu;
+            public string graphicsApi;
+            public string cpu;
+            public int width;
+            public int height;
+            public float seconds;
+            public int frames;
+            public float meanMs;
+            public float p50Ms;
+            public float p95Ms;
+            public float p99Ms;
+            public float maxMs;
+            public float meanFps;
+            public float onePercentLowFps;
+            public float gpuMeanMs;
+            public float gpuP95Ms;
+            public float cpuMainThreadMeanMs;
+        }
+
+        void Start()
+        {
+            var args = PerfRunArgs.Parse(Environment.GetCommandLineArgs());
+            if (!args.Enabled || probe == null)
+            {
+                enabled = false;
+                return;
+            }
+            StartCoroutine(Run(args));
+        }
+
+        IEnumerator Run(PerfRunArgs args)
+        {
+            if (!string.IsNullOrEmpty(args.Quality) && !QualityPresets.TryApply(args.Quality))
+                Debug.LogError($"[PerfRun] Unknown quality preset '{args.Quality}'.");
+
+            QualitySettings.vSyncCount = 0;
+            Application.targetFrameRate = -1;
+
+            float start = Time.unscaledTime;
+            if (walker != null)
+                walker.Scripted = ScriptedAt(0f);
+
+            while (Time.unscaledTime - start < args.WarmupSeconds)
+            {
+                if (walker != null)
+                    walker.Scripted = ScriptedAt(Time.unscaledTime - start);
+                yield return null;
+            }
+
+            probe.ResetStats();
+            int frames = 0;
+            float measureStart = Time.unscaledTime;
+            var cpu = new FrameStats(Mathf.CeilToInt(args.Seconds * 1000f));
+            while (Time.unscaledTime - measureStart < args.Seconds)
+            {
+                if (walker != null)
+                    walker.Scripted = ScriptedAt(Time.unscaledTime - start);
+                yield return null;
+                cpu.Add(Time.unscaledDeltaTime * 1000f);
+                frames++;
+            }
+
+            if (walker != null)
+                walker.Scripted = new PlaceholderWalker.ScriptedInput();
+
+            if (!string.IsNullOrEmpty(args.ScreenshotPath))
+            {
+                ScreenCapture.CaptureScreenshot(args.ScreenshotPath);
+                for (int i = 0; i < 3; i++)
+                    yield return null;
+            }
+
+            var result = new Result
+            {
+                quality = QualityPresets.Current,
+                gpu = SystemInfo.graphicsDeviceName,
+                graphicsApi = SystemInfo.graphicsDeviceType.ToString(),
+                cpu = SystemInfo.processorType,
+                width = Screen.width,
+                height = Screen.height,
+                seconds = args.Seconds,
+                frames = frames,
+                meanMs = cpu.Mean,
+                p50Ms = cpu.Percentile(50),
+                p95Ms = cpu.Percentile(95),
+                p99Ms = cpu.Percentile(99),
+                maxMs = cpu.Max,
+                meanFps = cpu.Mean > 0 ? 1000f / cpu.Mean : 0f,
+                onePercentLowFps = cpu.Percentile(99) > 0 ? 1000f / cpu.Percentile(99) : 0f,
+                gpuMeanMs = probe.Gpu.Mean,
+                gpuP95Ms = probe.Gpu.Percentile(95),
+                cpuMainThreadMeanMs = probe.CpuMainThread.Mean,
+            };
+
+            string json = JsonUtility.ToJson(result, prettyPrint: true);
+            Debug.Log($"[PerfRun] {json}");
+            if (!string.IsNullOrEmpty(args.OutputPath))
+            {
+                string directory = Path.GetDirectoryName(Path.GetFullPath(args.OutputPath));
+                if (!string.IsNullOrEmpty(directory))
+                    Directory.CreateDirectory(directory);
+                File.WriteAllText(args.OutputPath, json);
+            }
+
+            Application.Quit();
+        }
+
+        PlaceholderWalker.ScriptedInput ScriptedAt(float t) => new PlaceholderWalker.ScriptedInput
+        {
+            move = new Vector2(0f, walkInput),
+            // Derivative of sweepDegrees * sin(0.4 t): a slow left-right look while walking.
+            lookDegreesPerSecond = new Vector2(sweepDegrees * 0.4f * Mathf.Cos(0.4f * t), 0f),
+        };
+    }
+}
