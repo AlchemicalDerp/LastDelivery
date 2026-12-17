@@ -107,11 +107,6 @@ namespace LastDelivery.EditorTools
             asset.msaaSampleCount = 1;
             asset.supportsCameraDepthTexture = true;
             asset.supportsCameraOpaqueTexture = false;
-            asset.mainLightRenderingMode = LightRenderingMode.PerPixel;
-            asset.supportsMainLightShadows = true;
-            asset.additionalLightsRenderingMode = LightRenderingMode.PerPixel;
-            asset.reflectionProbeBlending = true;
-            asset.reflectionProbeBoxProjection = true;
             asset.useSRPBatcher = true;
             asset.colorGradingMode = ColorGradingMode.HighDynamicRange;
 
@@ -122,9 +117,7 @@ namespace LastDelivery.EditorTools
                 asset.mainLightShadowmapResolution = 1024;
                 asset.shadowDistance = 50f;
                 asset.shadowCascadeCount = 2;
-                asset.supportsAdditionalLightShadows = false;
                 asset.additionalLightsShadowmapResolution = 1024;
-                asset.supportsSoftShadows = false;
                 asset.colorGradingLutSize = 16;
             }
             else
@@ -134,13 +127,19 @@ namespace LastDelivery.EditorTools
                 asset.mainLightShadowmapResolution = 2048;
                 asset.shadowDistance = 120f;
                 asset.shadowCascadeCount = 4;
-                asset.supportsAdditionalLightShadows = true;
                 asset.additionalLightsShadowmapResolution = 4096;
-                asset.supportsSoftShadows = true;
                 asset.colorGradingLutSize = 32;
             }
 
             var assetSettings = new SerializedObject(asset);
+            // These have no public setters in URP 17.7, so they go through the serialized fields.
+            assetSettings.FindProperty("m_MainLightRenderingMode").intValue = (int)LightRenderingMode.PerPixel;
+            assetSettings.FindProperty("m_MainLightShadowsSupported").boolValue = true;
+            assetSettings.FindProperty("m_AdditionalLightsRenderingMode").intValue = (int)LightRenderingMode.PerPixel;
+            assetSettings.FindProperty("m_AdditionalLightShadowsSupported").boolValue = !low;
+            assetSettings.FindProperty("m_SoftShadowsSupported").boolValue = !low;
+            assetSettings.FindProperty("m_ReflectionProbeBlending").boolValue = true;
+            assetSettings.FindProperty("m_ReflectionProbeBoxProjection").boolValue = true;
             assetSettings.FindProperty("m_SoftShadowQuality").intValue = low ? 1 : 2; // Low : Medium
             assetSettings.ApplyModifiedPropertiesWithoutUndo();
 
