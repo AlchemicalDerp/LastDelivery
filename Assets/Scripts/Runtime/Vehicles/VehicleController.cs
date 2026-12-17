@@ -204,6 +204,14 @@ namespace LastDelivery.Vehicles
             brakeLights = tailLamps;
         }
 
+        /// <summary>Tyre hit boxes are for bullets only. The project setting says so too; this makes sure.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        static void IgnorePartsLayer()
+        {
+            for (int i = 0; i < 32; i++)
+                Physics.IgnoreLayerCollision(Gunfire.VehiclePartsLayer, i, true);
+        }
+
         void OnEnable() => all.Add(this);
         void OnDisable() => all.Remove(this);
 

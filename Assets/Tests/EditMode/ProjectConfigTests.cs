@@ -155,10 +155,47 @@ namespace LastDelivery.Tests
         }
 
         [Test]
-        public void TheDinerOpensFirstAndTheFoundationSceneIsStillBuilt()
+        public void TheTrackOpensFirstAndTheEarlierScenesAreStillBuilt()
         {
             var scenes = EditorBuildSettings.scenes.Select(s => s.path).ToArray();
-            Assert.That(scenes, Is.EqualTo(new[] { "Assets/Tests/Scenes/Combat_Diner.unity", "Assets/Tests/Scenes/Foundation_Weather.unity" }));
+            Assert.That(scenes, Is.EqualTo(new[]
+            {
+                "Assets/Tests/Scenes/Vehicle_Track.unity",
+                "Assets/Tests/Scenes/Combat_Diner.unity",
+                "Assets/Tests/Scenes/Foundation_Weather.unity",
+            }));
+        }
+
+        [Test]
+        public void VehicleLayersExistAndPartsCollideWithNothing()
+        {
+            Assert.That(LayerMask.LayerToName(LastDelivery.Combat.Gunfire.VehiclesLayer), Is.EqualTo("Vehicles"));
+            Assert.That(LayerMask.LayerToName(LastDelivery.Combat.Gunfire.VehiclePartsLayer), Is.EqualTo("VehicleParts"));
+            for (int i = 0; i < 32; i++)
+                Assert.That(Physics.GetIgnoreLayerCollision(LastDelivery.Combat.Gunfire.VehiclePartsLayer, i), Is.True, $"VehicleParts against layer {i}");
+            Assert.That(Physics.GetIgnoreLayerCollision(LastDelivery.Combat.Gunfire.VehiclesLayer, LastDelivery.Combat.Gunfire.EnvironmentLayer), Is.False);
+        }
+
+        [Test]
+        public void PhysicsRunsAt100Hz() => Assert.That(Time.fixedDeltaTime, Is.EqualTo(0.01f).Within(1e-5f));
+
+        [Test]
+        public void TheSedanAndTheGaragePartsExist()
+        {
+            var sedan = AssetDatabase.LoadAssetAtPath<LastDelivery.Vehicles.VehicleDefinition>("Assets/Data/Vehicles/Sedan.asset");
+            Assert.That(sedan, Is.Not.Null);
+            Assert.That(sedan.year, Is.InRange(1935, 1948), "A car Enzo could own in 1948.");
+            var parts = AssetDatabase.FindAssets("t:TuningPart", new[] { "Assets/Data/Vehicles/Tuning" });
+            Assert.That(parts.Length, Is.EqualTo(8));
+        }
+
+        [Test]
+        public void DebugMapHasTelemetryAndRain()
+        {
+            var asset = AssetDatabase.LoadAssetAtPath<InputActionAsset>(InputActionsPath);
+            var map = asset.FindActionMap("Debug", throwIfNotFound: true);
+            Assert.That(map.FindAction("ToggleTelemetry"), Is.Not.Null);
+            Assert.That(map.FindAction("ToggleRain"), Is.Not.Null);
         }
 
         [Test]

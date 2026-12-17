@@ -30,6 +30,8 @@ namespace LastDelivery.Vehicles
         System.Random random = new System.Random(48);
         GUIStyle style;
 
+        public System.Collections.Generic.IReadOnlyList<TuningPart> Parts => parts;
+
         public void Configure(PlayerDriver playerDriver, TuningPart[] tuningParts)
         {
             driver = playerDriver;

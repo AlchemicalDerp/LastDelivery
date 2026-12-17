@@ -4,6 +4,7 @@ using System.IO;
 using LastDelivery.Combat;
 using LastDelivery.Core;
 using LastDelivery.Player;
+using LastDelivery.Vehicles;
 using UnityEngine;
 
 namespace LastDelivery.Diagnostics
@@ -12,7 +13,8 @@ namespace LastDelivery.Diagnostics
     /// Automated performance run for a built player. Started from the command line (see
     /// <see cref="PerfRunArgs"/>), it applies a quality preset, then either walks Enzo down the street
     /// with a slow camera sweep or, in a combat scene, holds him in a fight that never ends (everyone
-    /// invulnerable) while he shoots. It records frame times with vsync off, saves screenshots and a
+    /// invulnerable) while he shoots, or, on the vehicle track, puts him at the wheel of a car that
+    /// laps a route on autopilot. It records frame times with vsync off, saves screenshots and a
     /// JSON summary, then quits. Does nothing in a normal launch.
     /// </summary>
     public sealed class PerfRun : MonoBehaviour
@@ -29,6 +31,13 @@ namespace LastDelivery.Diagnostics
         [SerializeField] float sweepDegrees = 30f;
         [Tooltip("Combat scene: the view pitch held through the run, so recoil doesn't walk it into the ceiling.")]
         [SerializeField] float combatPitch = 4f;
+        [Tooltip("Driving scene: Enzo gets into this car and it laps the route below on autopilot.")]
+        [SerializeField] VehicleController car;
+        [SerializeField] Vector3[] route;
+        [Tooltip("m/s at each route point (one value for all).")]
+        [SerializeField] float[] routeSpeeds = { 16f };
+
+        bool Driving => car != null && route != null && route.Length >= 2;
 
         [Serializable]
         public struct Result
@@ -80,6 +89,8 @@ namespace LastDelivery.Diagnostics
                 walker.Teleport(startPoint.position, startPoint.eulerAngles.y);
                 Debug.Log($"[PerfRun] Walker moved to start point {startPoint.position}.");
             }
+            if (Driving)
+                StartDriving();
             moveYaw = startPoint != null ? startPoint.eulerAngles.y : walker != null ? walker.transform.eulerAngles.y : 0f;
 
             if (combat)
@@ -101,12 +112,12 @@ namespace LastDelivery.Diagnostics
             }
 
             float start = Time.unscaledTime;
-            if (walker != null)
+            if (walker != null && !Driving)
                 walker.Scripted = ScriptedAt(0f);
 
             while (Time.unscaledTime - start < args.WarmupSeconds)
             {
-                if (walker != null)
+                if (walker != null && !Driving)
                     walker.Scripted = ScriptedAt(Time.unscaledTime - start);
                 yield return null;
             }
@@ -129,7 +140,7 @@ namespace LastDelivery.Diagnostics
                     ScreenCapture.CaptureScreenshot(ShotPath(args.ScreenshotPath, shotsTaken));
                     skipSamples = 3; // the capture's readback stalls a frame or two; keep it out of the stats
                 }
-                if (walker != null)
+                if (walker != null && !Driving)
                     walker.Scripted = ScriptedAt(Time.unscaledTime - start);
                 yield return null;
                 if (skipSamples > 0)
@@ -188,6 +199,24 @@ namespace LastDelivery.Diagnostics
             }
 
             Application.Quit();
+        }
+
+        void StartDriving()
+        {
+            Vector3 heading = route[1] - route[0];
+            car.Teleport(route[0] + Vector3.up * 0.3f, Quaternion.LookRotation(new Vector3(heading.x, 0f, heading.z)).eulerAngles.y);
+            var driver = walker != null ? walker.GetComponent<PlayerDriver>() : null;
+            if (driver == null || !driver.TryEnter(car))
+                Debug.LogError("[PerfRun] Couldn't put Enzo in the car; the car drives itself.");
+            var pilot = car.GetComponent<VehicleAutopilot>();
+            if (pilot == null)
+                pilot = car.gameObject.AddComponent<VehicleAutopilot>();
+            pilot.SetRoute(route, routeSpeeds, true);
+            // The worst case for the frame rate: rain, spray and wet reflections.
+            var rain = FindAnyObjectByType<Weather.RainController>();
+            if (rain != null)
+                rain.Intensity = 1f;
+            Debug.Log($"[PerfRun] Driving run: {route.Length} points, rain on.");
         }
 
         /// <summary>"shot.png" and 2 gives "shot-2.png".</summary>

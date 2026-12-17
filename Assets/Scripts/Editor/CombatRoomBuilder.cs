@@ -545,7 +545,7 @@ namespace LastDelivery.EditorTools
             SetField(perf, "startPoint", start);
         }
 
-        static ParticleSystem BuildImpactParticles(Transform parent)
+        internal static ParticleSystem BuildImpactParticles(Transform parent)
         {
             var go = new GameObject("Impact Particles");
             go.transform.SetParent(parent, false);
@@ -577,21 +577,6 @@ namespace LastDelivery.EditorTools
             renderer.shadowCastingMode = ShadowCastingMode.Off;
             renderer.receiveShadows = false;
             return ps;
-        }
-    }
-
-    /// <summary>The scenes in a player build, in order. The first one opens on launch.</summary>
-    public static class BuildScenes
-    {
-        public static readonly string[] Order = { CombatRoomBuilder.ScenePath, FoundationSceneBuilder.ScenePath };
-
-        public static void Apply()
-        {
-            var scenes = new List<EditorBuildSettingsScene>();
-            foreach (var path in Order)
-                if (AssetDatabase.LoadAssetAtPath<SceneAsset>(path) != null)
-                    scenes.Add(new EditorBuildSettingsScene(path, true));
-            EditorBuildSettings.scenes = scenes.ToArray();
         }
     }
 }

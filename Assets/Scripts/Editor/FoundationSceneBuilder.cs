@@ -389,7 +389,7 @@ namespace LastDelivery.EditorTools
                 CharacterKit.Materials.Create(), inputActions, onFoot, new[] { revolver }, -1, weapons, out cameraTarget);
         }
 
-        static void BuildRain()
+        internal static RainController BuildRain()
         {
             var rain = new GameObject("Rain");
             var controller = rain.AddComponent<RainController>();
@@ -451,9 +451,10 @@ namespace LastDelivery.EditorTools
             var groundMask = new SerializedObject(controller);
             groundMask.FindProperty("groundMask").intValue = 1 << ProjectSetup.EnvironmentLayer;
             groundMask.ApplyModifiedPropertiesWithoutUndo();
+            return controller;
         }
 
-        static ParticleSystem CreateParticles(Transform parent, string name, Material material)
+        internal static ParticleSystem CreateParticles(Transform parent, string name, Material material)
         {
             var go = new GameObject(name);
             go.transform.SetParent(parent, false);

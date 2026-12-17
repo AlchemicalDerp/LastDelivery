@@ -30,9 +30,11 @@ namespace LastDelivery.Combat
         public const int GlassLayer = 11;
         /// <summary>Car bodies: driven, parked or wrecked.</summary>
         public const int VehiclesLayer = 12;
+        /// <summary>Hit boxes on cars (tyres) that bullets find but nothing collides with.</summary>
+        public const int VehiclePartsLayer = 13;
 
         /// <summary>What a bullet can hit.</summary>
-        public static int ShotMask => (1 << DefaultLayer) | (1 << PlayerLayer) | (1 << EnvironmentLayer) | (1 << CharactersLayer) | (1 << VehiclesLayer);
+        public static int ShotMask => (1 << DefaultLayer) | (1 << PlayerLayer) | (1 << EnvironmentLayer) | (1 << CharactersLayer) | (1 << VehiclesLayer) | (1 << VehiclePartsLayer);
         /// <summary>What blocks sight: solid scenery and cars, not people or glass.</summary>
         public static int SightMask => (1 << DefaultLayer) | (1 << EnvironmentLayer) | (1 << VehiclesLayer);
 

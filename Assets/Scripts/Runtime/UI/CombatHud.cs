@@ -74,6 +74,9 @@ namespace LastDelivery.UI
         {
             if (combat == null)
                 return;
+            // At the wheel the driving HUD takes over.
+            if (combat.TryGetComponent(out Vehicles.PlayerDriver driver) && driver.IsDriving)
+                return;
             float s = Screen.height / 1080f;
             Styles(s);
             var enzo = combat.Controller;

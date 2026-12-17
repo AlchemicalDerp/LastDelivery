@@ -246,7 +246,7 @@ namespace LastDelivery.EditorTools
             SetField(cameraRig, "aimCamera", aim);
         }
 
-        static CinemachineCamera CreateThirdPersonCamera(Transform parent, string name, Transform target, int env, float farClip,
+        internal static CinemachineCamera CreateThirdPersonCamera(Transform parent, string name, Transform target, int env, float farClip,
             Vector3 shoulder, float distance, float fov, Vector3 damping)
         {
             var go = new GameObject(name);

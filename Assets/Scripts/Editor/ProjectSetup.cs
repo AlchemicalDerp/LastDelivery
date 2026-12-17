@@ -32,6 +32,11 @@ namespace LastDelivery.EditorTools
         public const int EnvironmentLayer = 9;
         public const int CharactersLayer = 10;
         public const int GlassLayer = 11;
+        public const int VehiclesLayer = 12;
+        /// <summary>Tyre hit boxes: shot at, never collided with.</summary>
+        public const int VehiclePartsLayer = 13;
+        /// <summary>100 Hz physics: the car's springs, bump stops and tyres want small steps.</summary>
+        public const float FixedTimestep = 0.01f;
         /// <summary>Nav mesh agent radius: people squeeze between diner booths and counters.</summary>
         public const float AgentRadius = 0.3f;
 
@@ -51,7 +56,9 @@ namespace LastDelivery.EditorTools
             if (onFoot.FillMissingDefaults())
                 EditorUtility.SetDirty(onFoot);
             CombatData.EnsureAssets();
+            VehicleData.EnsureAssets();
             ConfigureNavigation();
+            ConfigureTime();
 
             AssetDatabase.SaveAssets();
             Debug.Log("[Setup] Project configured: Normal and Low presets, volume profiles, data assets.");
@@ -86,7 +93,50 @@ namespace LastDelivery.EditorTools
             layers.GetArrayElementAtIndex(EnvironmentLayer).stringValue = "Environment";
             layers.GetArrayElementAtIndex(CharactersLayer).stringValue = "Characters";
             layers.GetArrayElementAtIndex(GlassLayer).stringValue = "Glass";
+            layers.GetArrayElementAtIndex(VehiclesLayer).stringValue = "Vehicles";
+            layers.GetArrayElementAtIndex(VehiclePartsLayer).stringValue = "VehicleParts";
             tags.ApplyModifiedPropertiesWithoutUndo();
+
+            // VehicleParts collides with nothing: raycasts still find it, the physics engine doesn't.
+            var dynamics = new SerializedObject(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/DynamicsManager.asset")[0]);
+            var matrix = dynamics.FindProperty("m_LayerCollisionMatrix");
+            if (matrix != null && matrix.isArray && matrix.arraySize == 32)
+            {
+                for (int i = 0; i < 32; i++)
+                {
+                    var row = matrix.GetArrayElementAtIndex(i);
+                    long bits = i == VehiclePartsLayer ? 0L : row.longValue & ~(1L << VehiclePartsLayer);
+                    row.longValue = bits & 0xFFFFFFFFL;
+                }
+                dynamics.ApplyModifiedPropertiesWithoutUndo();
+            }
+            else
+            {
+                Debug.LogWarning("[Setup] DynamicsManager layout changed; set the VehicleParts collisions by hand.");
+            }
+            for (int i = 0; i < 32; i++)
+                Physics.IgnoreLayerCollision(VehiclePartsLayer, i, true);
+        }
+
+        static void ConfigureTime()
+        {
+            // Stored as a rational (count / rate); 0.01 s is 1411200 / 141120000.
+            var time = new SerializedObject(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/TimeManager.asset")[0]);
+            var step = time.GetIterator();
+            bool found = false;
+            while (step.Next(true))
+            {
+                if (step.name == "m_Count" && step.propertyPath.StartsWith("Fixed Timestep"))
+                {
+                    step.longValue = 1411200;
+                    found = true;
+                    break;
+                }
+            }
+            time.ApplyModifiedPropertiesWithoutUndo();
+            Time.fixedDeltaTime = FixedTimestep;
+            if (!found)
+                Debug.LogWarning("[Setup] TimeManager layout changed; set the fixed timestep through Time.fixedDeltaTime only.");
         }
 
         static void ConfigureNavigation()
