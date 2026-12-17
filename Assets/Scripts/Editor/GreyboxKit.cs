@@ -36,7 +36,7 @@ namespace LastDelivery.EditorTools
             var material = Lit(name, baseColor, 0.6f);
             material.EnableKeyword("_EMISSION");
             material.SetColor("_EmissionColor", emission.linear * intensity);
-            material.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
+            material.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeIndirectEmission;
             EditorUtility.SetDirty(material);
             return material;
         }
@@ -158,8 +158,7 @@ namespace LastDelivery.EditorTools
                 Object.DestroyImmediate(go.GetComponent<Collider>());
             if (isStatic)
                 GameObjectUtility.SetStaticEditorFlags(go,
-                    StaticEditorFlags.BatchingStatic | StaticEditorFlags.OccluderStatic |
-                    StaticEditorFlags.OccludeeStatic | StaticEditorFlags.ReflectionProbeStatic);
+                    StaticEditorFlags.BatchingStatic | StaticEditorFlags.ReflectionProbeStatic);
         }
     }
 }

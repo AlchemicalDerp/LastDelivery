@@ -43,6 +43,9 @@ namespace LastDelivery.Player
         void Awake()
         {
             controller = GetComponent<CharacterController>();
+            // The default minimum (0.001 m) drops whole frames of movement at high frame rates:
+            // the first steps out of a standstill are shorter than that, so starts feel sticky.
+            controller.minMoveDistance = 0f;
             bodyYaw = transform.eulerAngles.y;
             lookAngles = new LookAngles(bodyYaw, 10f);
 

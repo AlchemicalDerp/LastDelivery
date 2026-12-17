@@ -46,6 +46,18 @@ namespace LastDelivery.Tests
         }
 
         [Test]
+        public void LowUpscalesWithFsr1AndNormalRendersNative()
+        {
+            var low = new SerializedObject(PipelineFor(QualityPresets.Low));
+            Assert.That(low.FindProperty("m_ScalingMode").intValue, Is.EqualTo(1), "Low should upscale.");
+            var lowPriority = low.FindProperty("m_UpscalerPriority");
+            Assert.That(lowPriority.GetArrayElementAtIndex(0).FindPropertyRelative("upscalerId").stringValue, Is.EqualTo("amd.fsr1"));
+
+            var normal = new SerializedObject(PipelineFor(QualityPresets.Normal));
+            Assert.That(normal.FindProperty("m_ScalingMode").intValue, Is.EqualTo(0), "Normal renders at native resolution.");
+        }
+
+        [Test]
         public void BothPresetsUseForwardPlusWithFog()
         {
             foreach (string preset in new[] { QualityPresets.Normal, QualityPresets.Low })

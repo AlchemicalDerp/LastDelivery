@@ -58,7 +58,8 @@ namespace LastDelivery.Tests
             walker.Scripted = new PlaceholderWalker.ScriptedInput { move = Vector2.up };
             yield return new WaitForSeconds(1f);
             walker.Scripted = null;
-            float moved = Vector3.Distance(start, walker.transform.position);
+            Vector3 delta = walker.transform.position - start;
+            float moved = new Vector2(delta.x, delta.z).magnitude;
             Assert.That(moved, Is.GreaterThan(1.5f), "One second of full forward input should cover well over a metre.");
         }
 

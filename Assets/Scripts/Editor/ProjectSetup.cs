@@ -113,7 +113,6 @@ namespace LastDelivery.EditorTools
             if (low)
             {
                 asset.renderScale = 0.75f;
-                asset.upscalingFilter = UpscalingFilterSelection.FSR;
                 asset.mainLightShadowmapResolution = 1024;
                 asset.shadowDistance = 50f;
                 asset.shadowCascadeCount = 2;
@@ -123,7 +122,6 @@ namespace LastDelivery.EditorTools
             else
             {
                 asset.renderScale = 1f;
-                asset.upscalingFilter = UpscalingFilterSelection.Auto;
                 asset.mainLightShadowmapResolution = 2048;
                 asset.shadowDistance = 120f;
                 asset.shadowCascadeCount = 4;
@@ -141,6 +139,22 @@ namespace LastDelivery.EditorTools
             assetSettings.FindProperty("m_ReflectionProbeBlending").boolValue = true;
             assetSettings.FindProperty("m_ReflectionProbeBoxProjection").boolValue = true;
             assetSettings.FindProperty("m_SoftShadowQuality").intValue = low ? 1 : 2; // Low : Medium
+
+            // Upscaling. URP 6.7 picks the first supported upscaler in a priority list, and only when
+            // the scaling mode is Upscaling. A new asset lists STP first; Low wants FSR 1, which is
+            // cheap and runs on integrated graphics, with plain bilinear as the fallback.
+            assetSettings.FindProperty("m_ScalingMode").intValue = low ? 1 : 0; // Upscaling : None
+            var priority = assetSettings.FindProperty("m_UpscalerPriority");
+            var upscalers = low
+                ? new[] { ("amd.fsr1", "FidelityFX Super Resolution 1.0"), ("unity.auto", "Auto (Bilinear or Nearest-Neighbor)") }
+                : new[] { ("unity.auto", "Auto (Bilinear or Nearest-Neighbor)") };
+            priority.arraySize = upscalers.Length;
+            for (int i = 0; i < upscalers.Length; i++)
+            {
+                var entry = priority.GetArrayElementAtIndex(i);
+                entry.FindPropertyRelative("upscalerId").stringValue = upscalers[i].Item1;
+                entry.FindPropertyRelative("upscalerName").stringValue = upscalers[i].Item2;
+            }
             assetSettings.ApplyModifiedPropertiesWithoutUndo();
 
             // Renderer: Forward+ so dozens of street lights can light a pixel; depth copied after
