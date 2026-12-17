@@ -359,7 +359,10 @@ namespace LastDelivery.Player
             if (input.coverPressed || input.sprint && input.move.sqrMagnitude > 0.04f)
             {
                 ExitCover();
-                UpdateFree(input, moveYaw, settings, dt);
+                // The press that left cover must not snap straight back into it.
+                OnFootInput leaving = input;
+                leaving.coverPressed = false;
+                UpdateFree(leaving, moveYaw, settings, dt);
                 return;
             }
 
