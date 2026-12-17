@@ -82,7 +82,7 @@ namespace LastDelivery.Diagnostics
 
             if (combat)
             {
-                foreach (var d in FindObjectsByType<Damageable>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                foreach (var d in FindObjectsByType<Damageable>(FindObjectsInactive.Include))
                     d.Invulnerable = true;
                 var director = FindAnyObjectByType<Game.CombatRoomDirector>();
                 if (director != null)

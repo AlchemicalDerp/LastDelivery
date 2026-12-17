@@ -43,7 +43,7 @@ namespace LastDelivery.Tests
         /// <summary>Takes the enemies out so a test can look at one thing alone.</summary>
         static void RemoveEnemies()
         {
-            foreach (var brain in Object.FindObjectsByType<EnemyBrain>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            foreach (var brain in Object.FindObjectsByType<EnemyBrain>(FindObjectsInactive.Include))
                 brain.gameObject.SetActive(false);
         }
 
@@ -136,7 +136,7 @@ namespace LastDelivery.Tests
             }
             Assert.That(target.IsDead, Is.True, $"Shots {combat.ShotsFired}, hits {combat.ShotsHit}.");
             Assert.That(combat.Kills, Is.GreaterThanOrEqualTo(1));
-            Assert.That(Object.FindObjectsByType<WeaponPickup>(FindObjectsSortMode.None).Length, Is.GreaterThanOrEqualTo(1),
+            Assert.That(Object.FindObjectsByType<WeaponPickup>().Length, Is.GreaterThanOrEqualTo(1),
                 "The dead man drops his gun.");
         }
 

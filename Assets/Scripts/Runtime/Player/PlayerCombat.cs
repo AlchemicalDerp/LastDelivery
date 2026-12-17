@@ -78,7 +78,7 @@ namespace LastDelivery.Player
         {
             if (aimCamera == null)
                 aimCamera = Camera.main;
-            kits = FindObjectsByType<FirstAidKit>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+            kits = FindObjectsByType<FirstAidKit>(FindObjectsInactive.Exclude);
         }
 
         /// <summary>Replaces the loadout (tests and scene setup). Starts holstered.</summary>

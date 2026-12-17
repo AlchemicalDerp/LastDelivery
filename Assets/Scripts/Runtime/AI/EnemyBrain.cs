@@ -68,7 +68,6 @@ namespace LastDelivery.AI
         Damageable targetDamageable;
         Vector3 lastKnownTargetPosition;
         float timeSinceSeen = float.PositiveInfinity;
-        bool canSeeTarget;
         bool hasClearShot;
         Vector3 clearShotPoint;
         float perceptionTimer;
@@ -101,6 +100,8 @@ namespace LastDelivery.AI
         public CoverPoint CurrentCover => cover;
         public WeaponState Weapon => weapon;
         public float Suppression => suppression;
+        /// <summary>Whether Enzo was in view at the last look (ten times a second).</summary>
+        public bool CanSeeTarget { get; private set; }
         public bool IsDead => State == EnemyState.Dead;
         public bool IsAware => State != EnemyState.Idle;
         public Damageable Damageable => damageable;
@@ -122,7 +123,7 @@ namespace LastDelivery.AI
         {
             agent = GetComponent<NavMeshAgent>();
             damageable = GetComponent<Damageable>();
-            random = new System.Random(randomSeed != 0 ? randomSeed : GetInstanceID());
+            random = new System.Random(randomSeed != 0 ? randomSeed : name.GetHashCode() ^ transform.position.GetHashCode());
             if (archetype != null)
             {
                 damageable.Configure(Faction.Gang, HealthSettings.NoRegen(archetype.health), 1f);
@@ -282,7 +283,7 @@ namespace LastDelivery.AI
             if (perceptionTimer > 0f)
                 return;
             perceptionTimer = 0.1f;
-            canSeeTarget = false;
+            CanSeeTarget = false;
             hasClearShot = false;
             if (!TargetAlive)
                 return;
@@ -299,7 +300,7 @@ namespace LastDelivery.AI
             if (inRange && inCone && (!Physics.Linecast(eye, head, Gunfire.SightMask, QueryTriggerInteraction.Ignore) ||
                                       !Physics.Linecast(eye, chest, Gunfire.SightMask, QueryTriggerInteraction.Ignore)))
             {
-                canSeeTarget = true;
+                CanSeeTarget = true;
                 timeSinceSeen = 0f;
                 lastKnownTargetPosition = target.position;
                 if (State == EnemyState.Idle && toTarget.magnitude <= idleNoticeRange)
