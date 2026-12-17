@@ -121,6 +121,55 @@ namespace LastDelivery.Tests
             Assert.That(material.GetColor("_EmissionColor").maxColorComponent, Is.GreaterThan(0.5f));
         }
 
+        [Test]
+        public void CombatLayersAreNamed()
+        {
+            Assert.That(LayerMask.LayerToName(10), Is.EqualTo("Characters"));
+            Assert.That(LayerMask.LayerToName(11), Is.EqualTo("Glass"));
+            Assert.That(LayerMask.NameToLayer("Characters"), Is.EqualTo(LastDelivery.Combat.Gunfire.CharactersLayer));
+        }
+
+        [Test]
+        public void GlassStopsNeitherBulletsNorEyes()
+        {
+            int glass = 1 << LastDelivery.Combat.Gunfire.GlassLayer;
+            Assert.That(LastDelivery.Combat.Gunfire.ShotMask & glass, Is.EqualTo(0));
+            Assert.That(LastDelivery.Combat.Gunfire.SightMask & glass, Is.EqualTo(0));
+        }
+
+        [TestCase("Assets/Data/Weapons/Revolver38.asset")]
+        [TestCase("Assets/Data/Weapons/TommyGun.asset")]
+        [TestCase("Assets/Data/Enemies/Gunman.asset")]
+        [TestCase("Assets/Data/Enemies/Heavy.asset")]
+        public void CombatDataExists(string path) =>
+            Assert.That(AssetDatabase.LoadMainAssetAtPath(path), Is.Not.Null, $"{path} is missing; run Configure Project.");
+
+        [Test]
+        public void TheRevolverIsConcealableAndTheTommyGunIsNot()
+        {
+            var revolver = AssetDatabase.LoadAssetAtPath<LastDelivery.Combat.WeaponDefinition>("Assets/Data/Weapons/Revolver38.asset");
+            var tommy = AssetDatabase.LoadAssetAtPath<LastDelivery.Combat.WeaponDefinition>("Assets/Data/Weapons/TommyGun.asset");
+            Assert.That(revolver.concealable, Is.True);
+            Assert.That(tommy.concealable, Is.False);
+            Assert.That(tommy.fireMode, Is.EqualTo(LastDelivery.Combat.FireMode.FullAuto));
+        }
+
+        [Test]
+        public void TheDinerOpensFirstAndTheFoundationSceneIsStillBuilt()
+        {
+            var scenes = EditorBuildSettings.scenes.Select(s => s.path).ToArray();
+            Assert.That(scenes, Is.EqualTo(new[] { "Assets/Tests/Scenes/Combat_Diner.unity", "Assets/Tests/Scenes/Foundation_Weather.unity" }));
+        }
+
+        [Test]
+        public void DebugMapHasRestartAndNextScene()
+        {
+            var asset = AssetDatabase.LoadAssetAtPath<InputActionAsset>(InputActionsPath);
+            var map = asset.FindActionMap("Debug", throwIfNotFound: true);
+            Assert.That(map.FindAction("RestartScene"), Is.Not.Null);
+            Assert.That(map.FindAction("NextScene"), Is.Not.Null);
+        }
+
         static UniversalRenderPipelineAsset PipelineFor(string preset)
         {
             int index = System.Array.IndexOf(QualitySettings.names, preset);

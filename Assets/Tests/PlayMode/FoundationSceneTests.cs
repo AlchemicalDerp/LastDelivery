@@ -53,9 +53,9 @@ namespace LastDelivery.Tests
         [UnityTest]
         public IEnumerator WalkerMovesForward()
         {
-            var walker = Object.FindAnyObjectByType<PlaceholderWalker>();
+            var walker = Object.FindAnyObjectByType<EnzoController>();
             Vector3 start = walker.transform.position;
-            walker.Scripted = new PlaceholderWalker.ScriptedInput { move = Vector2.up };
+            walker.Scripted = new EnzoController.ScriptedInput { move = Vector2.up };
             yield return new WaitForSeconds(1f);
             walker.Scripted = null;
             Vector3 delta = walker.transform.position - start;
@@ -66,7 +66,7 @@ namespace LastDelivery.Tests
         [UnityTest]
         public IEnumerator TeleportPlacesTheWalker()
         {
-            var walker = Object.FindAnyObjectByType<PlaceholderWalker>();
+            var walker = Object.FindAnyObjectByType<EnzoController>();
             var target = new Vector3(1.5f, 0.05f, -20f);
             walker.Teleport(target, 90f);
             yield return null;
@@ -78,16 +78,17 @@ namespace LastDelivery.Tests
         [UnityTest]
         public IEnumerator AimingSwitchesToTheAimCamera()
         {
-            var walker = Object.FindAnyObjectByType<PlaceholderWalker>();
+            var walker = Object.FindAnyObjectByType<EnzoController>();
             var rig = Object.FindAnyObjectByType<ThirdPersonCameraRig>();
             Assert.That(rig.AimViewActive, Is.False);
 
-            walker.Scripted = new PlaceholderWalker.ScriptedInput { aim = true };
-            yield return null;
-            yield return null;
+            // Aiming draws the holstered .38 first, then the aim view takes over.
+            walker.Scripted = new EnzoController.ScriptedInput { aim = true };
+            for (int i = 0; i < 3; i++)
+                yield return null;
             Assert.That(rig.AimViewActive, Is.True);
 
-            walker.Scripted = new PlaceholderWalker.ScriptedInput { aim = false };
+            walker.Scripted = new EnzoController.ScriptedInput { aim = false };
             yield return null;
             yield return null;
             Assert.That(rig.AimViewActive, Is.False);

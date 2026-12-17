@@ -19,7 +19,7 @@ namespace LastDelivery.EditorTools
     /// <summary>
     /// Builds the Milestone 1 test scene: a greybox street at night in the rain, 120 m long, with
     /// sodium street lamps, lit windows, a neon sign, puddles and a parked car with its headlights on,
-    /// plus the walker, the camera rig, rain, volumes and diagnostics.
+    /// plus Enzo, the camera rig, rain, volumes and diagnostics.
     /// It's a look-and-performance test bed, not a real place; the real district comes from map data
     /// in Milestone 4.
     /// Batch: -executeMethod LastDelivery.EditorTools.FoundationSceneBuilder.Build
@@ -70,14 +70,14 @@ namespace LastDelivery.EditorTools
                 Fail("[Scene] OnFootConfig missing; run Configure Project first.");
 
             var walker = BuildPlayer(palette, inputActions, onFoot, out Transform cameraTarget);
-            BuildCameras(walker, cameraTarget, env);
+            CharacterKit.BuildCameras(walker, cameraTarget, env);
             BuildRain();
             var noir = BuildVolumes();
             BuildSystems(inputActions, walker, noir);
 
             EnsureFolder("Assets/Tests/Scenes");
             EditorSceneManager.SaveScene(scene, ScenePath);
-            EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
+            BuildScenes.Apply();
             AssetDatabase.SaveAssets();
             Debug.Log($"[Scene] Built {ScenePath}.");
         }
@@ -104,7 +104,7 @@ namespace LastDelivery.EditorTools
             tyre = Lit("Tyre", new Color(0.02f, 0.02f, 0.02f), 0.3f),
         };
 
-        static void ConfigureEnvironmentLighting()
+        internal static void ConfigureEnvironmentLighting()
         {
             RenderSettings.skybox = null;
             RenderSettings.ambientMode = AmbientMode.Trilight;
@@ -379,93 +379,14 @@ namespace LastDelivery.EditorTools
             probe.backgroundColor = new Color(0.012f, 0.016f, 0.028f);
         }
 
-        static PlaceholderWalker BuildPlayer(Palette p, InputActionAsset inputActions, OnFootConfig onFoot, out Transform cameraTarget)
+        static EnzoController BuildPlayer(Palette p, InputActionAsset inputActions, OnFootConfig onFoot, out Transform cameraTarget)
         {
-            int layer = ProjectSetup.PlayerLayer;
-            var player = new GameObject("Enzo (placeholder)") { layer = layer, tag = "Player" };
-            player.transform.position = new Vector3(-RoadHalfWidth - 1.5f, SidewalkTop + 0.05f, -StreetHalfLength + 12f);
-
-            var controller = player.AddComponent<CharacterController>();
-            controller.height = 1.8f;
-            controller.radius = 0.3f;
-            controller.center = new Vector3(0f, 0.9f, 0f);
-            controller.stepOffset = 0.3f;
-
-            Primitive(PrimitiveType.Capsule, "Body", player.transform, new Vector3(0f, 0.9f, 0f), new Vector3(0.6f, 0.9f, 0.6f), p.coat, layer, collider: false, isStatic: false);
-            Primitive(PrimitiveType.Cylinder, "Hat Brim", player.transform, new Vector3(0f, 1.79f, 0f), new Vector3(0.48f, 0.012f, 0.48f), p.coat, layer, collider: false, isStatic: false);
-            Primitive(PrimitiveType.Cylinder, "Hat Crown", player.transform, new Vector3(0f, 1.88f, 0f), new Vector3(0.3f, 0.08f, 0.3f), p.coat, layer, collider: false, isStatic: false);
-
-            cameraTarget = new GameObject("Camera Target").transform;
-            cameraTarget.SetParent(player.transform, false);
-            cameraTarget.localPosition = new Vector3(0f, 1.6f, 0f);
-            cameraTarget.gameObject.layer = layer;
-
-            var walker = player.AddComponent<PlaceholderWalker>();
-            SetField(walker, "inputActions", inputActions);
-            SetField(walker, "config", onFoot);
-            SetField(walker, "cameraTarget", cameraTarget);
-            return walker;
-        }
-
-        static void BuildCameras(PlaceholderWalker walker, Transform cameraTarget, int env)
-        {
-            var main = new GameObject("Main Camera") { tag = "MainCamera" };
-            var camera = main.AddComponent<Camera>();
-            camera.nearClipPlane = 0.1f;
-            camera.farClipPlane = 400f;
-            camera.clearFlags = CameraClearFlags.SolidColor;
-            camera.backgroundColor = new Color(0.012f, 0.016f, 0.028f);
-            camera.allowHDR = true;
-            main.AddComponent<AudioListener>();
-            var cameraData = main.AddComponent<UniversalAdditionalCameraData>();
-            cameraData.renderPostProcessing = true;
-            cameraData.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing;
-            cameraData.antialiasingQuality = AntialiasingQuality.High;
-            var brain = main.AddComponent<CinemachineBrain>();
-            brain.DefaultBlend = new CinemachineBlendDefinition(CinemachineBlendDefinition.Styles.EaseInOut, 0.25f);
-            main.transform.position = cameraTarget.position - Vector3.forward * 3f;
-
-            var rig = new GameObject("Camera Rig");
-            var follow = CreateThirdPersonCamera(rig.transform, "CM Follow", cameraTarget, env,
-                shoulder: new Vector3(0.5f, 0.05f, 0f), distance: 3.4f, fov: 55f, damping: new Vector3(0.1f, 0.25f, 0.3f));
-            var aim = CreateThirdPersonCamera(rig.transform, "CM Aim", cameraTarget, env,
-                shoulder: new Vector3(0.6f, 0f, 0f), distance: 1.5f, fov: 40f, damping: Vector3.zero);
-            follow.Priority = 10;
-            aim.Priority = 0;
-
-            var cameraRig = rig.AddComponent<ThirdPersonCameraRig>();
-            SetField(cameraRig, "walker", walker);
-            SetField(cameraRig, "followCamera", follow);
-            SetField(cameraRig, "aimCamera", aim);
-        }
-
-        static CinemachineCamera CreateThirdPersonCamera(Transform parent, string name, Transform target, int env,
-            Vector3 shoulder, float distance, float fov, Vector3 damping)
-        {
-            var go = new GameObject(name);
-            go.transform.SetParent(parent, false);
-            var cam = go.AddComponent<CinemachineCamera>();
-            cam.Target.TrackingTarget = target;
-            var lens = cam.Lens;
-            lens.FieldOfView = fov;
-            lens.NearClipPlane = 0.1f;
-            lens.FarClipPlane = 400f;
-            cam.Lens = lens;
-
-            var body = go.AddComponent<CinemachineThirdPersonFollow>();
-            body.ShoulderOffset = shoulder;
-            body.VerticalArmLength = 0.1f;
-            body.CameraSide = 1f;
-            body.CameraDistance = distance;
-            body.Damping = damping;
-            var avoid = body.AvoidObstacles;
-            avoid.Enabled = true;
-            avoid.CollisionFilter = (1 << env) | 1; // Environment and Default, never the player
-            avoid.CameraRadius = 0.2f;
-            avoid.DampingIntoCollision = 0f;
-            avoid.DampingFromCollision = 0.4f;
-            body.AvoidObstacles = avoid;
-            return cam;
+            CombatData.EnsureAssets();
+            var revolver = CombatData.Revolver;
+            var weapons = new[] { revolver, CombatData.TommyGun };
+            // Holstered at the start; aiming draws the .38.
+            return CharacterKit.BuildEnzo(new Vector3(-RoadHalfWidth - 1.5f, SidewalkTop + 0.05f, -StreetHalfLength + 12f), 0f,
+                CharacterKit.Materials.Create(), inputActions, onFoot, new[] { revolver }, -1, weapons, out cameraTarget);
         }
 
         static void BuildRain()
@@ -544,7 +465,7 @@ namespace LastDelivery.EditorTools
             return system;
         }
 
-        static NoirGradeToggle BuildVolumes()
+        internal static NoirGradeToggle BuildVolumes()
         {
             var global = new GameObject("Global Volume (Night Rain)").AddComponent<Volume>();
             global.isGlobal = true;
@@ -562,7 +483,7 @@ namespace LastDelivery.EditorTools
             return noirGo.AddComponent<NoirGradeToggle>();
         }
 
-        static void BuildSystems(InputActionAsset inputActions, PlaceholderWalker walker, NoirGradeToggle noir)
+        static void BuildSystems(InputActionAsset inputActions, EnzoController walker, NoirGradeToggle noir)
         {
             var systems = new GameObject("Game Systems");
             var probe = systems.AddComponent<FrameTimeProbe>();

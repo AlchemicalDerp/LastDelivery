@@ -95,6 +95,8 @@ MAPS = [
         ("ToggleNoirGrade", "Button", "Button", [("<Keyboard>/f8", KM)]),
         ("CycleQuality", "Button", "Button", [("<Keyboard>/f9", KM)]),
         ("ToggleFrameStats", "Button", "Button", [("<Keyboard>/f3", KM)]),
+        ("RestartScene", "Button", "Button", [("<Keyboard>/f5", KM)]),
+        ("NextScene", "Button", "Button", [("<Keyboard>/f10", KM)]),
     ]),
 ]
 

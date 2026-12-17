@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.IO;
+using LastDelivery.Combat;
 using LastDelivery.Core;
 using LastDelivery.Player;
 using UnityEngine;
@@ -9,14 +10,17 @@ namespace LastDelivery.Diagnostics
 {
     /// <summary>
     /// Automated performance run for a built player. Started from the command line (see
-    /// <see cref="PerfRunArgs"/>), it applies a quality preset, walks the player down the street
-    /// with a slow camera sweep, records frame times with vsync off, saves a screenshot and a
+    /// <see cref="PerfRunArgs"/>), it applies a quality preset, then either walks Enzo down the street
+    /// with a slow camera sweep or, in a combat scene, holds him in a fight that never ends (everyone
+    /// invulnerable) while he shoots. It records frame times with vsync off, saves screenshots and a
     /// JSON summary, then quits. Does nothing in a normal launch.
     /// </summary>
     public sealed class PerfRun : MonoBehaviour
     {
         [SerializeField] FrameTimeProbe probe;
-        [SerializeField] PlaceholderWalker walker;
+        [SerializeField] EnzoController walker;
+        [Tooltip("Combat scene: start the fight, make everyone invulnerable, shoot instead of walking.")]
+        [SerializeField] bool combat;
         [Tooltip("Where the walker is moved before the run. Leave empty to start from its spawn.")]
         [SerializeField] Transform startPoint;
         [Tooltip("Forward input during the run (0-1). Keeps the walk inside the test street.")]
@@ -27,6 +31,7 @@ namespace LastDelivery.Diagnostics
         [Serializable]
         public struct Result
         {
+            public string scene;
             public string quality;
             public string gpu;
             public string graphicsApi;
@@ -50,7 +55,7 @@ namespace LastDelivery.Diagnostics
         void Start()
         {
             var args = PerfRunArgs.Parse(Environment.GetCommandLineArgs());
-            if (!args.Enabled || probe == null)
+            if (!args.Enabled || probe == null || SceneBoot.IsSwitching)
             {
                 enabled = false;
                 return;
@@ -72,6 +77,17 @@ namespace LastDelivery.Diagnostics
                 yield return null;
                 walker.Teleport(startPoint.position, startPoint.eulerAngles.y);
                 Debug.Log($"[PerfRun] Walker moved to start point {startPoint.position}.");
+            }
+            moveYaw = startPoint != null ? startPoint.eulerAngles.y : walker != null ? walker.transform.eulerAngles.y : 0f;
+
+            if (combat)
+            {
+                foreach (var d in FindObjectsByType<Damageable>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                    d.Invulnerable = true;
+                var director = FindAnyObjectByType<Game.CombatRoomDirector>();
+                if (director != null)
+                    director.BeginForPerfRun();
+                Debug.Log("[PerfRun] Combat run: everyone invulnerable, fight started.");
             }
 
             float start = Time.unscaledTime;
@@ -117,7 +133,7 @@ namespace LastDelivery.Diagnostics
 
             if (walker != null)
             {
-                walker.Scripted = new PlaceholderWalker.ScriptedInput();
+                walker.Scripted = new EnzoController.ScriptedInput();
                 Debug.Log($"[PerfRun] Measured run done; walker at {walker.transform.position}.");
             }
 
@@ -130,6 +146,7 @@ namespace LastDelivery.Diagnostics
 
             var result = new Result
             {
+                scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name,
                 quality = QualityPresets.Current,
                 gpu = SystemInfo.graphicsDeviceName,
                 graphicsApi = SystemInfo.graphicsDeviceType.ToString(),
@@ -168,11 +185,28 @@ namespace LastDelivery.Diagnostics
             Path.Combine(Path.GetDirectoryName(basePath) ?? "",
                 $"{Path.GetFileNameWithoutExtension(basePath)}-{index}{Path.GetExtension(basePath)}");
 
-        PlaceholderWalker.ScriptedInput ScriptedAt(float t) => new PlaceholderWalker.ScriptedInput
+        float moveYaw;
+        float nextShot;
+
+        EnzoController.ScriptedInput ScriptedAt(float t)
         {
-            move = new Vector2(0f, walkInput),
-            // Derivative of sweepDegrees * sin(0.4 t): a slow left-right look while walking.
-            lookDegreesPerSecond = new Vector2(sweepDegrees * 0.4f * Mathf.Cos(0.4f * t), 0f),
-        };
+            // Derivative of sweepDegrees * sin(0.4 t): a slow left-right look.
+            var look = new Vector2(sweepDegrees * 0.4f * Mathf.Cos(0.4f * t), 0f);
+            if (!combat)
+                return new EnzoController.ScriptedInput
+                {
+                    // Relative to the start direction, not the swaying camera, so the route stays straight.
+                    move = new Vector2(0f, walkInput), moveYaw = moveYaw, lookDegreesPerSecond = look,
+                };
+            // Combat: sidestep slowly, aim, and fire a shot every half second in 3-second bursts.
+            bool press = t % 4f > 1f && t >= nextShot;
+            if (press)
+                nextShot = t + 0.5f;
+            return new EnzoController.ScriptedInput
+            {
+                move = new Vector2(0.4f * Mathf.Sin(0.5f * t), 0f), moveYaw = moveYaw, lookDegreesPerSecond = look,
+                aim = true, firePressed = press,
+            };
+        }
     }
 }

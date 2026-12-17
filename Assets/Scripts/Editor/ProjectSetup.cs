@@ -30,6 +30,10 @@ namespace LastDelivery.EditorTools
 
         public const int PlayerLayer = 8;
         public const int EnvironmentLayer = 9;
+        public const int CharactersLayer = 10;
+        public const int GlassLayer = 11;
+        /// <summary>Nav mesh agent radius: people squeeze between diner booths and counters.</summary>
+        public const float AgentRadius = 0.3f;
 
         [MenuItem("Last Delivery/Setup/Configure Project")]
         public static void ConfigureProject()
@@ -43,7 +47,11 @@ namespace LastDelivery.EditorTools
             GraphicsSettings.defaultRenderPipeline = normal;
 
             CreateVolumeProfiles();
-            LoadOrCreate<OnFootConfig>(OnFootConfigPath);
+            var onFoot = LoadOrCreate<OnFootConfig>(OnFootConfigPath);
+            if (onFoot.FillMissingDefaults())
+                EditorUtility.SetDirty(onFoot);
+            CombatData.EnsureAssets();
+            ConfigureNavigation();
 
             AssetDatabase.SaveAssets();
             Debug.Log("[Setup] Project configured: Normal and Low presets, volume profiles, data assets.");
@@ -76,7 +84,25 @@ namespace LastDelivery.EditorTools
             var layers = tags.FindProperty("layers");
             layers.GetArrayElementAtIndex(PlayerLayer).stringValue = "Player";
             layers.GetArrayElementAtIndex(EnvironmentLayer).stringValue = "Environment";
+            layers.GetArrayElementAtIndex(CharactersLayer).stringValue = "Characters";
+            layers.GetArrayElementAtIndex(GlassLayer).stringValue = "Glass";
             tags.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        static void ConfigureNavigation()
+        {
+            var areas = new SerializedObject(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/NavMeshAreas.asset")[0]);
+            var settings = areas.FindProperty("m_Settings");
+            if (settings == null || settings.arraySize == 0)
+            {
+                Debug.LogWarning("[Setup] NavMeshAreas has no agent settings; nav mesh radius left as is.");
+                return;
+            }
+            var humanoid = settings.GetArrayElementAtIndex(0);
+            humanoid.FindPropertyRelative("agentRadius").floatValue = AgentRadius;
+            humanoid.FindPropertyRelative("agentHeight").floatValue = 1.8f;
+            humanoid.FindPropertyRelative("agentClimb").floatValue = 0.3f;
+            areas.ApplyModifiedPropertiesWithoutUndo();
         }
 
         static UniversalRenderPipelineAsset CreateOrUpdatePipeline(string path, bool low)

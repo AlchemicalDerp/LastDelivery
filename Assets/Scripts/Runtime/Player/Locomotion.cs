@@ -18,6 +18,12 @@ namespace LastDelivery.Player
         public float deceleration;
         [Tooltip("How fast the body turns toward the movement direction, in degrees per second.")]
         public float turnSpeed;
+        [Tooltip("Speed in m/s while crouched.")]
+        public float crouchSpeed;
+        [Tooltip("Speed in m/s sliding along cover.")]
+        public float coverSpeed;
+        [Tooltip("Speed in m/s while holding someone.")]
+        public float grabSpeed;
 
         public static LocomotionSettings Default => new LocomotionSettings
         {
@@ -27,6 +33,9 @@ namespace LastDelivery.Player
             acceleration = 12f,
             deceleration = 16f,
             turnSpeed = 600f,
+            crouchSpeed = 1.8f,
+            coverSpeed = 2.2f,
+            grabSpeed = 1.2f,
         };
     }
 
@@ -40,15 +49,30 @@ namespace LastDelivery.Player
         /// <param name="input">Move input; diagonals are clamped so they aren't faster.</param>
         /// <param name="cameraYaw">Camera yaw in degrees; forward input moves away from the camera.</param>
         public static Vector3 DesiredVelocity(Vector2 input, float cameraYaw, bool sprint, bool aiming,
-            in LocomotionSettings settings)
+            in LocomotionSettings settings) =>
+            DesiredVelocity(input, cameraYaw, TopSpeed(settings, sprint, aiming, crouched: false));
+
+        /// <summary>World-space horizontal velocity for <paramref name="input"/> at <paramref name="topSpeed"/>.</summary>
+        public static Vector3 DesiredVelocity(Vector2 input, float cameraYaw, float topSpeed)
         {
             input = Vector2.ClampMagnitude(input, 1f);
             if (input.sqrMagnitude < 1e-6f)
                 return Vector3.zero;
+            return WorldDirection(input, cameraYaw) * topSpeed;
+        }
 
-            float topSpeed = aiming ? settings.aimSpeed : sprint ? settings.sprintSpeed : settings.runSpeed;
-            Vector3 direction = Quaternion.Euler(0f, cameraYaw, 0f) * new Vector3(input.x, 0f, input.y);
-            return direction * topSpeed;
+        /// <summary>Camera-relative stick or WASD input turned into a world direction (length kept).</summary>
+        public static Vector3 WorldDirection(Vector2 input, float cameraYaw) =>
+            Quaternion.Euler(0f, cameraYaw, 0f) * new Vector3(input.x, 0f, input.y);
+
+        /// <summary>Top speed for the stance. Aiming beats crouching beats sprinting.</summary>
+        public static float TopSpeed(in LocomotionSettings settings, bool sprint, bool aiming, bool crouched)
+        {
+            if (aiming)
+                return crouched ? Mathf.Min(settings.aimSpeed, settings.crouchSpeed) : settings.aimSpeed;
+            if (crouched)
+                return settings.crouchSpeed;
+            return sprint ? settings.sprintSpeed : settings.runSpeed;
         }
 
         /// <summary>Moves the current velocity toward the desired one within the acceleration limits.</summary>

@@ -63,6 +63,55 @@ namespace LastDelivery.EditorTools
             return material;
         }
 
+        /// <summary>See-through window glass (lit, alpha blended).</summary>
+        public static Material Glass(string name, Color tint)
+        {
+            var material = LoadOrCreateMaterial(name, LitShader);
+            material.SetColor("_BaseColor", tint);
+            material.SetFloat("_Smoothness", 0.96f);
+            material.SetFloat("_Metallic", 0f);
+            material.SetFloat("_Surface", 1f); // Transparent
+            material.SetFloat("_Blend", 0f);   // Alpha
+            material.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+            material.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+            material.SetFloat("_SrcBlendAlpha", (float)BlendMode.One);
+            material.SetFloat("_DstBlendAlpha", (float)BlendMode.OneMinusSrcAlpha);
+            material.SetFloat("_ZWrite", 0f);
+            material.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            material.DisableKeyword("_EMISSION");
+            material.globalIlluminationFlags = MaterialGlobalIlluminationFlags.EmissiveIsBlack;
+            material.SetOverrideTag("RenderType", "Transparent");
+            material.renderQueue = (int)RenderQueue.Transparent;
+            EditorUtility.SetDirty(material);
+            return material;
+        }
+
+        /// <summary>Additive unlit material for tracers and flashes.</summary>
+        public static Material Additive(string name, Color color)
+        {
+            var material = LoadOrCreateMaterial(name, "Universal Render Pipeline/Particles/Unlit");
+            material.SetColor("_BaseColor", color);
+            material.SetFloat("_Surface", 1f);
+            material.SetFloat("_Blend", 2f); // Additive
+            material.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+            material.SetFloat("_DstBlend", (float)BlendMode.One);
+            material.SetFloat("_SrcBlendAlpha", (float)BlendMode.One);
+            material.SetFloat("_DstBlendAlpha", (float)BlendMode.One);
+            material.SetFloat("_ZWrite", 0f);
+            material.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            material.SetOverrideTag("RenderType", "Transparent");
+            material.renderQueue = (int)RenderQueue.Transparent;
+            EditorUtility.SetDirty(material);
+            return material;
+        }
+
+        /// <summary>A soft round dot, for dust and blood puffs.</summary>
+        public static Texture2D SoftDotTexture() => ProceduralTexture("SoftDot", 32, 32, (u, v) =>
+        {
+            float r = Vector2.Distance(new Vector2(u, v), new Vector2(0.5f, 0.5f)) * 2f;
+            return Mathf.Clamp01(1f - r * r);
+        });
+
         static Material LoadOrCreateMaterial(string name, string shaderName)
         {
             EnsureFolder(MaterialFolder);
