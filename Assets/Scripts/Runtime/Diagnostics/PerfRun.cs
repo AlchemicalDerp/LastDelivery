@@ -67,7 +67,12 @@ namespace LastDelivery.Diagnostics
             Application.targetFrameRate = -1;
 
             if (walker != null && startPoint != null)
+            {
+                // Let the scene run one frame first so the walker's controller exists in physics.
+                yield return null;
                 walker.Teleport(startPoint.position, startPoint.eulerAngles.y);
+                Debug.Log($"[PerfRun] Walker moved to start point {startPoint.position}.");
+            }
 
             float start = Time.unscaledTime;
             if (walker != null)
@@ -80,6 +85,8 @@ namespace LastDelivery.Diagnostics
                 yield return null;
             }
 
+            if (walker != null)
+                Debug.Log($"[PerfRun] Warm-up done; walker at {walker.transform.position}.");
             probe.ResetStats();
             int frames = 0;
             float measureStart = Time.unscaledTime;
@@ -109,7 +116,10 @@ namespace LastDelivery.Diagnostics
             }
 
             if (walker != null)
+            {
                 walker.Scripted = new PlaceholderWalker.ScriptedInput();
+                Debug.Log($"[PerfRun] Measured run done; walker at {walker.transform.position}.");
+            }
 
             if (!string.IsNullOrEmpty(args.ScreenshotPath))
             {

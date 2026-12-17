@@ -146,6 +146,9 @@ namespace LastDelivery.Player
             // A CharacterController overwrites transform moves while enabled.
             controller.enabled = false;
             transform.SetPositionAndRotation(position, Quaternion.Euler(0f, yaw, 0f));
+            // Auto Sync Transforms is off, so push the new pose to physics before the controller
+            // comes back; otherwise its first Move can start from the old position.
+            Physics.SyncTransforms();
             controller.enabled = true;
             horizontalVelocity = Vector3.zero;
             verticalVelocity = 0f;
