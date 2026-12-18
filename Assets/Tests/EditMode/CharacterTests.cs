@@ -206,8 +206,12 @@ namespace LastDelivery.Tests
                         AnimationMode.StopAnimationMode();
                     }
                     Debug.Log($"[Measure] Mixamo {name} on the model: head top {lowestTop:0.000}-{highestTop:0.000}, lowest foot {lowestFoot:0.000}, hips off centre {drift:0.000}, foot swing {footHigh - footLow:0.000}");
-                    Assert.That(footHigh - footLow, Is.GreaterThan(0.05f), $"{name}: the clip moved the legs (if not, sampling did nothing).");
-                    bool crouched = name.StartsWith("Crouched");
+                    bool moves = new Vector2(clip.averageSpeed.x, clip.averageSpeed.z).magnitude > 0.2f;
+                    if (moves)
+                        Assert.That(footHigh - footLow, Is.GreaterThan(0.05f), $"{name}: the clip moved the legs (if not, sampling did nothing).");
+                    else
+                        Assert.That(highestTop - lowestTop, Is.LessThan(0.15f), $"{name}: an idle stays put.");
+                    bool crouched = name.StartsWith("Crouch");
                     Assert.That(highestTop, crouched ? Is.InRange(0.8f, 1.65f) : Is.InRange(1.5f, 1.9f), $"{name}: head height.");
                     Assert.That(lowestFoot, Is.InRange(-0.05f, 0.2f), $"{name}: feet on the ground.");
                     // Sampling here leaves the clip's travel in the pose; the play tests check that people walk on the spot.
@@ -243,7 +247,8 @@ namespace LastDelivery.Tests
             Assert.That(HumanoidBody.Pace(g.walk, 0f, 0f, g), Is.EqualTo(1f).Within(1e-4f));
             Assert.That(HumanoidBody.Pace(HumanoidBody.RunThreshold, 0f, 0f, g), Is.EqualTo(HumanoidBody.RunThreshold / g.run).Within(1e-4f));
             Assert.That(HumanoidBody.Pace(6f, 0f, 0f, g), Is.EqualTo(HumanoidBody.MaxPace), "Sprinting caps the cadence.");
-            Assert.That(HumanoidBody.Pace(0f, 0f, 0f, g), Is.EqualTo(HumanoidBody.MinPace), "Standing still never freezes the clip.");
+            Assert.That(HumanoidBody.Pace(0f, 0f, 0f, g), Is.EqualTo(1f), "Standing still, the idle plays at its own speed.");
+            Assert.That(HumanoidBody.Pace(0.25f, 0f, 0f, g), Is.EqualTo(Mathf.Lerp(1f, HumanoidBody.MinPace, 0.5f)).Within(1e-4f), "Easing into a walk.");
             Assert.That(HumanoidBody.Pace(1f, 1f, 0f, g), Is.EqualTo(1f / g.lowWalk).Within(1e-4f));
 
             // Mixamo's clips walk at their own speeds.

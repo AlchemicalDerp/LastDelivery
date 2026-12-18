@@ -127,8 +127,13 @@ namespace LastDelivery.Characters
         public static float Pace(float groundSpeed, float crouchAmount, float backAmount, in Gait g)
         {
             float native = Mathf.Max(0.1f, NativeSpeed(groundSpeed, crouchAmount, backAmount, g));
-            return Mathf.Clamp(groundSpeed / native, MinPace, MaxPace);
+            float moving = Mathf.Clamp(groundSpeed / native, MinPace, MaxPace);
+            // Standing still, the idles play at their own speed; from half a metre a second, the feet set it.
+            return Mathf.Lerp(1f, moving, Mathf.Clamp01(groundSpeed / IdlePaceSpeed));
         }
+
+        /// <summary>Below this ground speed Pace eases back to 1 so idles breathe at their own rate.</summary>
+        public const float IdlePaceSpeed = 0.5f;
 
         /// <summary>Whether to run the clips backwards: going backwards with no clip for it (or crouched).</summary>
         public static bool Reversed(float backAmount, float crouchAmount, in Gait g) =>

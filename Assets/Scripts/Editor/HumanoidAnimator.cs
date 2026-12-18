@@ -33,7 +33,7 @@ namespace LastDelivery.EditorTools
         /// <summary>Mixamo files the controller uses when present, each standing in for a generated clip.</summary>
         public static readonly string[] MixamoClips =
         {
-            "Walking", "Walking_Backwards", "Crouched_Walking", "Crouched_Walking_1", "Running", "Idle_To_Running",
+            "Idle", "Crouch_Idle", "Walking", "Walking_Backwards", "Crouched_Walking", "Crouched_Walking_1", "Running", "Idle_To_Running",
         };
 
         /// <summary>Ground speeds of the Mixamo clips, measured from their root travel, for when Unity reports none.</summary>
@@ -64,7 +64,10 @@ namespace LastDelivery.EditorTools
             var generated = HumanoidBody.Gait.Generated;
             var pick = new Selection
             {
-                idle = clips["Pose_Standing"], crouch = clips["Pose_Crouch"], cover = clips["Pose_Cover"],
+                idle = Mixamo("Idle") ?? clips["Pose_Standing"],
+                crouch = Mixamo("Crouch_Idle") ?? clips["Pose_Crouch"],
+                // The cover pose stays ours: it keeps the head under the diner's 1.05 m counter.
+                cover = clips["Pose_Cover"],
                 gait = generated,
             };
             pick.run = Either("Running", clips["RunCycle"], generated.run, out pick.gait.run);
@@ -114,7 +117,7 @@ namespace LastDelivery.EditorTools
             }
             MixamoRig.EnsureAll();
             var pick = Choose();
-            Debug.Log($"[Characters] Animator clips: walk {pick.walk.name} ({pick.gait.walk:F2} m/s), run {pick.run.name} ({pick.gait.run:F2}), crouch walk {pick.crouchWalk.name} " +
+            Debug.Log($"[Characters] Animator clips: idle {pick.idle.name}, crouch {pick.crouch.name}, walk {pick.walk.name} ({pick.gait.walk:F2} m/s), run {pick.run.name} ({pick.gait.run:F2}), crouch walk {pick.crouchWalk.name} " +
                 $"({pick.gait.crouchWalk:F2}), low walk {pick.lowWalk.name} ({pick.gait.lowWalk:F2}), " +
                 $"backwards {(pick.back != null ? $"{pick.back.name} ({pick.gait.back:F2})" : "walk reversed")}.");
 

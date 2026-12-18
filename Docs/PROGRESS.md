@@ -346,6 +346,8 @@ The owner liked the model and asked for two changes: use five Mixamo animations 
 
   | Slot | Mixamo clip | Generated fallback | Native speed |
   |---|---|---|---|
+  | Standing still | `Idle` | `Pose_Standing` | — |
+  | Crouched still | `Crouch_Idle` | `Pose_Crouch` | — |
   | Walk | `Walking` | `WalkCycle` | 1.73 m/s (0.85) |
   | Walk backwards | `Walking_Backwards`, on a new `Back` parameter | the walk played in reverse | 1.06 m/s |
   | Crouched walk | `Crouched_Walking` | `CrouchWalk` | 1.23 m/s (0.85) |
@@ -353,7 +355,8 @@ The owner liked the model and asked for two changes: use five Mixamo animations 
   | Run | `Running` | `RunCycle` | 4.12 m/s (3.0) |
 
   Native speeds are Unity's measure of each clip's travel on our model (the fallbacks, measured in the files, are used only if Unity reports none). `HumanoidBody` keeps them per character so Pace matches each clip's stride.
-- `Idle_To_Running` is a one-off start, not a loop, so it is imported but not used. `Running` (added after the first round) replaces the stiff generated run. An **Idle** and a **Crouch Idle** would replace the still poses, and a **Sitting** clip would let the booth gunmen sit.
+- `Idle_To_Running` is a one-off start, not a loop, so it is imported but not used. `Running` (added after the first round) replaces the stiff generated run, and `Idle` and `Crouch_Idle` replace the still poses. The cover pose stays our own, because it keeps the head under the diner's counter. A **Sitting** clip would let the booth gunmen sit.
+- Standing still, Pace eases back to 1× (fully by 0.5 m/s) so the idles breathe at their own rate rather than at the 0.6× floor.
 - After adding or removing Mixamo files, run Configure Project and the three scene builders again: the controller and the scenes record which clips are in use. The committed controller and scenes use the Mixamo clips, so a fresh clone without the files must run those steps too, or people stand in the T-pose.
 
 **Crouched ragdolls launching**
@@ -410,6 +413,8 @@ None.
 | `Walking_Backwards.fbx` | Mixamo, "Walking Backwards", without skin, 60 fps | downloaded Dec 2026 | walking backwards |
 | `Crouched_Walking.fbx` | Mixamo, "Crouched Walking", without skin, 60 fps | downloaded Dec 2026 | crouched walk |
 | `Crouched_Walking_1.fbx` | Mixamo, a lower "Crouched Walking", without skin, 60 fps | downloaded Dec 2026 | moving while hiding low |
+| `Idle.fbx` | Mixamo, "Idle", without skin, 60 fps | downloaded Dec 2026 | standing still |
+| `Crouch_Idle.fbx` | Mixamo, "Crouch Idle", without skin, 60 fps | downloaded Dec 2026 | crouched still |
 | `Running.fbx` | Mixamo, "Running", without skin, 60 fps | downloaded Dec 2026 | run |
 | `Idle_To_Running.fbx` | Mixamo, "Idle To Running", without skin, 60 fps | downloaded Dec 2026 | imported, not used yet |
 
@@ -450,4 +455,4 @@ Things that have to be done by hand in the editor or outside the repo.
    To rebuild the character FBX from its source (Blender 4.2+, or Python with the `bpy` module), run `python make_fbx.py -- ../Male178.fbx` in `Assets/Art/Characters/Male178/Source~/`.
 5. **Perf runs** now open the vehicle track by default. Add `-ld-scene Combat_Diner` or `-ld-scene Foundation_Weather` to measure the others.
 6. **Measure the Normal preset on a mid-range GPU** (roughly RTX 3060 or RX 6600 class) when one is available, using the perf-run command above.
-7. **Mixamo animations** (each copy of the project needs this once; the files aren't in git): copy `Walking.fbx`, `Walking_Backwards.fbx`, `Crouched_Walking.fbx`, `Crouched_Walking_1.fbx`, `Running.fbx` and `Idle_To_Running.fbx` into `Assets/ThirdParty/Mixamo/`, then run Configure Project and the three scene builders (step 4). New downloads: FBX for Unity, without skin, 60 fps, not in place.
+7. **Mixamo animations** (each copy of the project needs this once; the files aren't in git): copy `Idle.fbx`, `Crouch_Idle.fbx`, `Walking.fbx`, `Walking_Backwards.fbx`, `Crouched_Walking.fbx`, `Crouched_Walking_1.fbx`, `Running.fbx` and `Idle_To_Running.fbx` into `Assets/ThirdParty/Mixamo/`, then run Configure Project and the three scene builders (step 4). New downloads: FBX for Unity, without skin, 60 fps, not in place.
