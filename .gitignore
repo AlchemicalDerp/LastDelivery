@@ -1,0 +1,84 @@
+# Unity generated folders (the Unity project lives at the repo root)
+/[Ll]ibrary/
+/[Tt]emp/
+/[Oo]bj/
+/[Bb]uild/
+/[Bb]uilds/
+/[Ll]ogs/
+/[Uu]ser[Ss]ettings/
+/[Mm]emoryCaptures/
+/[Rr]ecordings/
+
+# Asset Store packs: their license doesn't allow redistribution, and this repo is public.
+# Import them locally into this folder and list them in Docs/PROGRESS.md.
+/[Aa]ssets/ThirdParty/AssetStore/
+/[Aa]ssets/ThirdParty/AssetStore.meta
+
+# Mixamo animations: free to use in a game, but not to share as files, so each copy adds its own.
+# The animator uses the generated clips when this folder is empty. See Docs/PROGRESS.md.
+/[Aa]ssets/ThirdParty/Mixamo/
+/[Aa]ssets/ThirdParty/Mixamo.meta
+/[Aa]ssets/ThirdParty.meta
+
+# Unity crash reports, generated files and plugin caches
+/[Aa]ssets/Plugins/Editor/JetBrains*
+/[Aa]ssets/AssetStoreTools*
+/[Aa]ssets/StreamingAssets/aa/
+/[Aa]ssets/StreamingAssets/aa.meta
+sysinfo.txt
+crashlytics-build.properties
+*.pidb.meta
+*.pdb.meta
+*.mdb.meta
+mono_crash.*
+
+# Build output
+*.apk
+*.aab
+*.unitypackage
+*.app
+*_BurstDebugInformation_DoNotShip/
+*_BackUpThisFolder_ButDontShipItWithYourGame/
+
+# IDE and solution files (Unity regenerates these)
+.vs/
+.vscode/
+.idea/
+.gradle/
+ExportedObj/
+.consulo/
+*.csproj
+*.unityproj
+*.sln
+*.slnx
+*.suo
+*.tmp
+*.user
+*.userprefs
+*.pidb
+*.booproj
+*.svd
+*.pdb
+*.mdb
+*.opendb
+*.VC.db
+
+# Python tools
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# Blender autosaves and backups
+*.blend1
+*.blend2
+
+# QGIS lock and temp files
+*.qgs~
+*.qgz~
+
+# OS clutter
+.DS_Store
+Thumbs.db
+desktop.ini
