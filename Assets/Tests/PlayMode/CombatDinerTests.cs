@@ -259,6 +259,9 @@ namespace LastDelivery.Tests
         {
             enzo.Damageable.Invulnerable = true;
             var target = EnemyBrain.All.First(e => e.name.Contains("booth, 1"));
+            // Seated, the man in front of him is across the table; stand him in the aisle to punch him.
+            StandInTheAisle(target);
+            yield return null;
             Vector3 front = target.transform.position + target.transform.forward * 0.9f;
             front.y = 0.05f;
             Vector3 to = target.transform.position - front;
@@ -511,12 +514,17 @@ namespace LastDelivery.Tests
         /// <summary>Stops a gunman's brain and, if he's sitting in the booth, stands him at its open end.</summary>
         static void Unseat(EnemyBrain gunman)
         {
-            bool wasSeated = gunman.IsSeated;
+            StandInTheAisle(gunman);
             gunman.enabled = false;
-            var body = gunman.GetComponentInChildren<HumanoidBody>();
-            body.SeatedOverride = 0f;
-            if (wasSeated)
-                gunman.transform.position = gunman.StandPoint;
+        }
+
+        /// <summary>If a gunman is sitting in the booth, stands him at its open end; his brain carries on.</summary>
+        static void StandInTheAisle(EnemyBrain gunman)
+        {
+            if (!gunman.IsSeated)
+                return;
+            gunman.GetComponentInChildren<HumanoidBody>().SeatedOverride = 0f;
+            gunman.transform.position = gunman.StandPoint;
         }
 
         [UnityTest]
