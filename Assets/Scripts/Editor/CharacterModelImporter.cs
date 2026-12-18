@@ -22,7 +22,7 @@ namespace LastDelivery.EditorTools
 
         public const string MixamoFolder = "Assets/ThirdParty/Mixamo/";
 
-        public override uint GetVersion() => 2;
+        public override uint GetVersion() => 3;
 
         public static bool Applies(string path) =>
             path.StartsWith(Folder, StringComparison.Ordinal) && path.EndsWith(".fbx", StringComparison.OrdinalIgnoreCase);
@@ -109,9 +109,11 @@ namespace LastDelivery.EditorTools
             clip.name = name;
             clip.loopTime = Loops(name);
             clip.loopPose = clip.loopTime;
-            // Turning stays in the pose, squared up to the body's mean facing; height stays as made.
+            // Turning stays in the pose, facing the way the file walks. Mixamo's crouched and backwards
+            // walks turn the body 17-45 degrees off their line of travel (a sneaking stance); squaring
+            // them up to the body would make the feet step diagonally.
             clip.lockRootRotation = true;
-            clip.keepOriginalOrientation = false;
+            clip.keepOriginalOrientation = true;
             clip.lockRootHeightY = true;
             clip.keepOriginalPositionY = true;
             clip.heightFromFeet = false;

@@ -342,18 +342,54 @@ namespace LastDelivery.Tests
             enzo.Teleport(new Vector3(3.2f, 0.05f, -7.6f), 0f);
             enzo.Scripted = new EnzoController.ScriptedInput { move = Vector2.up };
             yield return new WaitForSeconds(0.6f);
-            float lowest = float.MaxValue, highest = float.MinValue;
+            var hips = body.Animator.GetBoneTransform(HumanBodyBones.Hips);
+            float lowest = float.MaxValue, highest = float.MinValue, drift = 0f;
             // A whole stride or more, whatever the frame rate.
             for (float end = Time.time + 1f; Time.time < end;)
             {
                 float local = enzo.transform.InverseTransformPoint(foot.position).z;
                 lowest = Mathf.Min(lowest, local);
                 highest = Mathf.Max(highest, local);
+                Vector3 h = enzo.transform.InverseTransformPoint(hips.position);
+                drift = Mathf.Max(drift, new Vector2(h.x, h.z).magnitude);
                 yield return null;
             }
+            Report("Running: foot swing, hips off centre (m)", highest - lowest, drift);
             Assert.That(body.Speed, Is.GreaterThan(2.5f), "Enzo is running.");
             Assert.That(body.Animator.GetFloat(HumanoidBody.SpeedId), Is.EqualTo(body.Speed).Within(0.01f));
             Assert.That(highest - lowest, Is.GreaterThan(0.3f), "The left foot swings forward and back.");
+            Assert.That(drift, Is.LessThan(0.35f), "The body stays over his feet: the clips' travel isn't in the pose.");
+        }
+
+        [UnityTest]
+        public IEnumerator WalkingBackwardsUsesItsOwnClip()
+        {
+            RemoveEnemies();
+            var body = enzo.GetComponentInChildren<HumanoidBody>();
+            var foot = body.Animator.GetBoneTransform(HumanBodyBones.LeftFoot);
+            var hips = body.Animator.GetBoneTransform(HumanBodyBones.Hips);
+            enzo.Teleport(new Vector3(3.2f, 0.05f, -2.8f), 0f);
+            // Free, he turns to face where he goes; aiming, he backs away facing the aim.
+            enzo.Scripted = new EnzoController.ScriptedInput { move = Vector2.down, aim = true };
+            yield return new WaitForSeconds(0.6f);
+            float lowest = float.MaxValue, highest = float.MinValue, drift = 0f;
+            for (float end = Time.time + 1.5f; Time.time < end;)
+            {
+                float local = enzo.transform.InverseTransformPoint(foot.position).z;
+                lowest = Mathf.Min(lowest, local);
+                highest = Mathf.Max(highest, local);
+                Vector3 h = enzo.transform.InverseTransformPoint(hips.position);
+                drift = Mathf.Max(drift, new Vector2(h.x, h.z).magnitude);
+                yield return null;
+            }
+            float pace = body.Animator.GetFloat(HumanoidBody.PaceId);
+            Report("Backwards: speed, back, pace, foot swing, hips off centre", body.Speed, body.BackAmount, pace, highest - lowest, drift);
+            Assert.That(body.Speed, Is.GreaterThan(0.5f), "Enzo is moving.");
+            Assert.That(body.BackAmount, Is.GreaterThan(0.9f), "He's going backwards.");
+            bool clip = body.Gaits.back > 0f;
+            Assert.That(pace > 0f, Is.EqualTo(clip), clip ? "The backwards clip plays forwards." : "The walk plays in reverse.");
+            Assert.That(highest - lowest, Is.GreaterThan(0.2f), "The legs move.");
+            Assert.That(drift, Is.LessThan(0.35f), "The body stays over his feet.");
         }
 
         [UnityTest]

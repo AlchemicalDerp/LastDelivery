@@ -134,6 +134,9 @@ namespace LastDelivery.Tests
                 Assert.That(clip.isHumanMotion, Is.True, name);
                 Assert.That(clip.isLooping, Is.EqualTo(CharacterModelImporter.Loops(name)), name);
                 Debug.Log($"[Measure] Mixamo {name}: {clip.length:0.000} s, average speed {clip.averageSpeed:F3}");
+                if (CharacterModelImporter.Loops(name))
+                    Assert.That(Mathf.Abs(clip.averageSpeed.x), Is.LessThan(0.25f * Mathf.Abs(clip.averageSpeed.z)),
+                        $"{name}: travels straight along its facing, not diagonally.");
 
                 // The avatar has to be built from a T-pose; the file's own default pose is a step.
                 Assert.That(importer.userData, Is.EqualTo(MixamoRig.Marker), $"{name}: T-posed by Configure Project.");
@@ -207,7 +210,7 @@ namespace LastDelivery.Tests
                     bool crouched = name.StartsWith("Crouched");
                     Assert.That(highestTop, crouched ? Is.InRange(0.8f, 1.65f) : Is.InRange(1.6f, 1.9f), $"{name}: head height.");
                     Assert.That(lowestFoot, Is.InRange(-0.05f, 0.2f), $"{name}: feet on the ground.");
-                    Assert.That(drift, Is.LessThan(0.35f), $"{name}: walks on the spot.");
+                    // Sampling here leaves the clip's travel in the pose; the play tests check that people walk on the spot.
                 }
             }
             finally

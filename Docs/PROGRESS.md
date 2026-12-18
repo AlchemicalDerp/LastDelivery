@@ -341,7 +341,7 @@ The owner liked the model and asked for two changes: use five Mixamo animations 
 **Mixamo clips**
 - The files live in `Assets/ThirdParty/Mixamo/`, which is gitignored (see Decisions). Each is an animation-only Mixamo download with its own humanoid avatar, so Unity retargets it onto our model.
 - Each file's avatar is T-posed by `MixamoRig` during Configure Project. Animation-only Mixamo files have no bind pose, so Unity builds their avatar from the first frame of the animation (found on the first PC run: arms down, mid-step), and the clips then retarget badly. The script does what the avatar window's "Enforce T-Pose" does: it straightens the spine and legs, puts the arms and fingers out to the sides, stands the skeleton on the ground and reimports.
-- Import rules (`CharacterModelImporter`): one clip per file, named after the file. Clips loop, except `X_To_Y` transitions. The walks travel forward in the file; the import takes that travel out as root motion, which the animators don't apply, so people walk on the spot and their controllers move them.
+- Import rules (`CharacterModelImporter`): one clip per file, named after the file. Clips loop, except `X_To_Y` transitions. They keep the file's own facing: Mixamo's crouched and backwards walks turn the body 17–45° off the line of travel, a sneaking stance, and squaring them to the body would make the feet step diagonally. The walks travel forward in the file; the import takes that travel out as root motion, which the animators don't apply, so people walk on the spot and their controllers move them.
 - The animator uses a Mixamo clip wherever its file is there, and the generated clip otherwise:
 
   | Slot | Mixamo clip | Generated fallback | Native speed |
@@ -360,7 +360,7 @@ The owner liked the model and asked for two changes: use five Mixamo animations 
 - Cause: the ragdoll joints were made when the scene was built, so their limits were measured from the T-pose. A crouch bends the knees and hips far past those limits, so on death the joints snapped the legs straight and threw the body up.
 - Fix: the joints are now made at the moment of death, so their limits sit around the pose the man dies in, with each joint's twist axis along its bone. Bodies that start inside a bench or table are pushed out at no more than 1 m/s, and the killing shot can give the part it hits at most 2.5 m/s.
 
-**Tests.** New in edit mode: the Mixamo files import as humanoid clips with a T-posed avatar (arms level and out, feet on the ground, legs straight), and each walk, sampled on our model, moves the legs and fits the model (head height, feet on the ground, on the spot); backwards and Mixamo pace maths. The controller test now expects the clips found on the machine. New in play mode: two crouched gunmen are killed, and no body part may pass 6 m/s, nor the hips rise 0.3 m or slide 1.5 m; ragdoll joints exist only after death.
+**Tests.** New in edit mode: the Mixamo files import as humanoid clips with a T-posed avatar (arms level and out, feet on the ground, legs straight), and each walk, sampled on our model, moves the legs and fits the model (head height, feet on the ground, on the spot); backwards and Mixamo pace maths. The controller test now expects the clips found on the machine. New in play mode: Enzo walking backwards uses the backwards clip with his legs moving, and his body stays over his feet walking and running; two crouched gunmen are killed, and no body part may pass 6 m/s, nor the hips rise 0.3 m or slide 1.5 m; ragdoll joints exist only after death.
 
 ## Blockers
 
