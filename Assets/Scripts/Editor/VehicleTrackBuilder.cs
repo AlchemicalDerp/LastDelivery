@@ -17,7 +17,8 @@ using L = LastDelivery.Game.VehicleTrackLayout;
 namespace LastDelivery.EditorTools
 {
     /// <summary>
-    /// Builds the Milestone 3 vehicle test track: a closed pier yard at night under sodium floodlights.
+    /// Builds the Milestone 3 vehicle test track: a closed pier yard, in daylight (at night under
+    /// sodium floodlights when <see cref="Daylight"/> is off).
     /// A dry lane and a hosed-down lane side by side with a brake board and 10 m lines to measure
     /// stops; Belgian block (half dry, half wet) and cobblestone strips; dry and wet skidpads to show
     /// lean and grip; a barrel slalom; a wall to crash into; a parked car to shoot; and a garage bay
@@ -34,7 +35,7 @@ namespace LastDelivery.EditorTools
         struct Palette
         {
             public Material yard, dryAsphalt, wetAsphalt, belgian, wetBelgian, cobble, wetConcrete, paint, timber, stone,
-                iron, sodiumBulb, barrel, signBoard, warehouse;
+                iron, sodiumBulb, bulbOff, barrel, signBoard, warehouse;
         }
 
         static Palette CreatePalette() => new Palette
@@ -51,10 +52,14 @@ namespace LastDelivery.EditorTools
             stone = Lit("Stone", new Color(0.32f, 0.30f, 0.27f), 0.3f),
             iron = Lit("CastIron", new Color(0.03f, 0.03f, 0.03f), 0.55f, 0.8f),
             sodiumBulb = Emissive("SodiumBulb", new Color(1f, 0.7f, 0.4f), Sodium, 12f),
+            bulbOff = Lit("FloodBulbOff", new Color(0.62f, 0.6f, 0.55f), 0.7f),
             barrel = Lit("OilDrum", new Color(0.25f, 0.12f, 0.06f), 0.4f, 0.6f),
             signBoard = Lit("SignBoard", new Color(0.75f, 0.72f, 0.62f), 0.3f),
             warehouse = Lit("WarehouseBrick", new Color(0.2f, 0.1f, 0.08f), 0.3f),
         };
+
+        /// <summary>The track is lit by day so the cars' handling is easy to see; false brings back the night yard.</summary>
+        public static readonly bool Daylight = true;
 
         [MenuItem("Last Delivery/Build/Vehicle Test Track")]
         public static void Build()
@@ -73,7 +78,10 @@ namespace LastDelivery.EditorTools
             var p = CreatePalette();
             var carMaterials = VehicleKit.Materials.Create();
             var people = CharacterKit.Materials.Create();
-            FoundationSceneBuilder.ConfigureEnvironmentLighting();
+            if (Daylight)
+                FoundationSceneBuilder.ConfigureDaylight();
+            else
+                FoundationSceneBuilder.ConfigureEnvironmentLighting();
 
             var world = new GameObject("World").transform;
             BuildYard(world, p, env);
@@ -86,7 +94,7 @@ namespace LastDelivery.EditorTools
 
             var cars = new GameObject("Cars").transform;
             var player = VehicleKit.BuildSedan(L.PlayerCarName, cars, L.PlayerCarStart, 0f, sedan, carMaterials,
-                new Color(0.3f, 0.31f, 0.32f), "2N 4417", headlightShadows: true); // grey: lean shows; black at night is a silhouette
+                new Color(0.3f, 0.31f, 0.32f), "2N 4417", headlightShadows: !Daylight); // grey: lean shows; black at night is a silhouette
             VehicleKit.BuildSedan(L.TargetCarName, cars, L.TargetCar, L.TargetCarYaw, sedan, carMaterials,
                 new Color(0.22f, 0.04f, 0.05f), "7B 2210", headlightShadows: false);
 
@@ -107,7 +115,10 @@ namespace LastDelivery.EditorTools
             // Dry by default so the dry lane is dry; F7 brings the rain. The wet lane and the wet
             // halves are hosed down either way.
             SetField(rain, "intensity", 0f);
-            var noir = FoundationSceneBuilder.BuildVolumes();
+            var noir = FoundationSceneBuilder.BuildVolumes(Daylight);
+            if (Daylight)
+                foreach (var camera in Object.FindObjectsByType<Camera>(FindObjectsSortMode.None))
+                    camera.clearFlags = CameraClearFlags.Skybox;
             inputActions = LoadInputActions();
             BuildSystems(inputActions, enzo, driver, noir, player, garageBay);
             CheckInputWired(inputActions);
@@ -292,7 +303,8 @@ namespace LastDelivery.EditorTools
                 pole.SetParent(root, false);
                 pole.localPosition = position;
                 Primitive(PrimitiveType.Cylinder, "Pole", pole, new Vector3(0f, 4f, 0f), new Vector3(0.22f, 4f, 0.22f), p.iron, env);
-                Primitive(PrimitiveType.Sphere, "Lamp", pole, new Vector3(0f, 8.05f, 0f), new Vector3(0.5f, 0.3f, 0.5f), p.sodiumBulb, env, collider: false);
+                Primitive(PrimitiveType.Sphere, "Lamp", pole, new Vector3(0f, 8.05f, 0f), new Vector3(0.5f, 0.3f, 0.5f),
+                    Daylight ? p.bulbOff : p.sodiumBulb, env, collider: false);
                 var light = new GameObject("Sodium Flood").AddComponent<Light>();
                 light.transform.SetParent(pole, false);
                 light.transform.localPosition = new Vector3(0f, 7.9f, 0f);
@@ -304,6 +316,7 @@ namespace LastDelivery.EditorTools
                 light.intensity = 75f;
                 light.color = Sodium;
                 light.shadows = shadows ? LightShadows.Hard : LightShadows.None;
+                light.enabled = !Daylight; // off by day; the poles stay
                 index++;
             }
             for (float z = -160f; z <= 170f; z += 55f)

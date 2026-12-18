@@ -49,6 +49,21 @@ namespace LastDelivery.Tests
             yield return null;
         }
 
+        [UnityTest]
+        public IEnumerator TheTrackIsInDaylight()
+        {
+            yield return null;
+            var sun = RenderSettings.sun;
+            Assert.That(sun != null && sun.type == LightType.Directional && sun.enabled, Is.True, "A sun lights the track.");
+            Assert.That(sun.intensity, Is.GreaterThanOrEqualTo(1f), "Full daylight, not moonlight.");
+            Assert.That(RenderSettings.skybox, Is.Not.Null, "There's a sky.");
+            Assert.That(Camera.main.clearFlags, Is.EqualTo(CameraClearFlags.Skybox), "The camera shows it.");
+            var floods = Object.FindObjectsByType<Light>(FindObjectsInactive.Include, FindObjectsSortMode.None)
+                .Where(l => l.name == "Sodium Flood").ToArray();
+            Assert.That(floods, Is.Not.Empty);
+            Assert.That(floods.All(l => !l.enabled), Is.True, "Floodlights are off by day.");
+        }
+
         static IEnumerator Seconds(float seconds)
         {
             int steps = Mathf.CeilToInt(seconds / Time.fixedDeltaTime);

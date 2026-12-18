@@ -466,12 +466,40 @@ namespace LastDelivery.EditorTools
             return system;
         }
 
-        internal static NoirGradeToggle BuildVolumes()
+        /// <summary>
+        /// Daylight instead of the moonlit night: a sun from the south-west, the day sky, and bright
+        /// sky-blue ambient. Cameras need clearing to the skybox for the sky to show.
+        /// </summary>
+        internal static Light ConfigureDaylight()
         {
-            var global = new GameObject("Global Volume (Night Rain)").AddComponent<Volume>();
+            var sky = AssetDatabase.LoadAssetAtPath<Material>(ProjectSetup.DaySkyPath);
+            if (sky == null)
+                Fail("[Scene] Day sky missing; run Configure Project first.");
+            RenderSettings.skybox = sky;
+            RenderSettings.ambientMode = AmbientMode.Trilight;
+            RenderSettings.ambientSkyColor = new Color(0.52f, 0.58f, 0.68f);
+            RenderSettings.ambientEquatorColor = new Color(0.40f, 0.40f, 0.38f);
+            RenderSettings.ambientGroundColor = new Color(0.20f, 0.19f, 0.17f);
+            RenderSettings.fog = false;
+            RenderSettings.defaultReflectionMode = DefaultReflectionMode.Custom;
+
+            var sun = new GameObject("Sun").AddComponent<Light>();
+            sun.type = LightType.Directional;
+            sun.color = new Color(1.0f, 0.95f, 0.86f);
+            sun.intensity = 1.6f;
+            sun.shadows = LightShadows.Soft;
+            sun.shadowStrength = 0.85f;
+            sun.transform.rotation = Quaternion.Euler(48f, -35f, 0f);
+            RenderSettings.sun = sun;
+            return sun;
+        }
+
+        internal static NoirGradeToggle BuildVolumes(bool daylight = false)
+        {
+            var global = new GameObject(daylight ? "Global Volume (Day)" : "Global Volume (Night Rain)").AddComponent<Volume>();
             global.isGlobal = true;
             global.priority = 0;
-            global.sharedProfile = AssetDatabase.LoadAssetAtPath<VolumeProfile>(ProjectSetup.NightRainProfilePath);
+            global.sharedProfile = AssetDatabase.LoadAssetAtPath<VolumeProfile>(daylight ? ProjectSetup.DayProfilePath : ProjectSetup.NightRainProfilePath);
 
             var noirGo = new GameObject("Noir Grade Volume (F8)");
             var noir = noirGo.AddComponent<Volume>();

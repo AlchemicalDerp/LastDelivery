@@ -25,6 +25,8 @@ namespace LastDelivery.EditorTools
         public const string LowPipelinePath = RenderingFolder + "/URP_Low.asset";
         public const string NightRainProfilePath = RenderingFolder + "/Volume_NightRain.asset";
         public const string NoirGradeProfilePath = RenderingFolder + "/Volume_NoirGrade.asset";
+        public const string DayProfilePath = RenderingFolder + "/Volume_Day.asset";
+        public const string DaySkyPath = RenderingFolder + "/Sky_Day.mat";
         public const string FogShaderPath = "Assets/Scripts/Runtime/Rendering/VolumetricFog/VolumetricFog.shader";
         public const string OnFootConfigPath = "Assets/Data/Player/OnFootConfig.asset";
 
@@ -415,6 +417,62 @@ namespace LastDelivery.EditorTools
             var noirVignette = GetOrAdd<Vignette>(noir);
             noirVignette.intensity.Override(0.4f);
             EditorUtility.SetDirty(noir);
+
+            // Daylight (the vehicle track): no rain grade, a faint haze for depth, a little bloom
+            // for chrome glints, and a slightly faded colour so it still reads as 1948.
+            var day = LoadOrCreate<VolumeProfile>(DayProfilePath);
+            GetOrAdd<Tonemapping>(day).mode.Override(TonemappingMode.ACES);
+            var dayBloom = GetOrAdd<Bloom>(day);
+            dayBloom.threshold.Override(1.2f);
+            dayBloom.intensity.Override(0.25f);
+            dayBloom.scatter.Override(0.6f);
+            var dayVignette = GetOrAdd<Vignette>(day);
+            dayVignette.intensity.Override(0.16f);
+            dayVignette.smoothness.Override(0.45f);
+            var dayColour = GetOrAdd<ColorAdjustments>(day);
+            dayColour.postExposure.Override(0.2f);
+            dayColour.contrast.Override(8f);
+            dayColour.saturation.Override(-10f);
+            GetOrAdd<WhiteBalance>(day).temperature.Override(4f);
+            var daySsr = GetOrAdd<ScreenSpaceReflectionVolumeSettings>(day);
+            daySsr.mode.Override(ScreenSpaceReflectionVolumeSettings.ReflectionMode.OpaquesOnly);
+            daySsr.resolution.Override(ScreenSpaceReflectionVolumeSettings.Resolution.Half);
+            daySsr.reflectionStrength.Override(1f);
+            daySsr.minimumSmoothness.Override(0.35f);
+            daySsr.smoothnessFadeStart.Override(0.5f);
+            daySsr.maxRayLength.Override(60f);
+            var haze = GetOrAdd<VolumetricFogVolume>(day);
+            haze.density.Override(0.0025f);
+            haze.baseHeight.Override(0f);
+            haze.heightFalloff.Override(0.02f);
+            haze.maxDistance.Override(300f);
+            haze.anisotropy.Override(0.5f);
+            haze.albedo.Override(Color.white);
+            haze.ambient.Override(new Color(0.42f, 0.48f, 0.58f));
+            haze.mainLightStrength.Override(0.6f);
+            haze.additionalLightsStrength.Override(1f);
+            haze.noiseStrength.Override(0.2f);
+            haze.noiseScale.Override(0.05f);
+            haze.wind.Override(new Vector3(1.0f, 0f, 0.4f));
+            EditorUtility.SetDirty(day);
+
+            var sky = AssetDatabase.LoadAssetAtPath<Material>(DaySkyPath);
+            if (sky == null)
+            {
+                sky = new Material(Shader.Find("Skybox/Procedural"));
+                AssetDatabase.CreateAsset(sky, DaySkyPath);
+            }
+            sky.SetFloat("_SunDisk", 2f); // high quality, and its keyword: a new material enables none
+            sky.DisableKeyword("_SUNDISK_NONE");
+            sky.DisableKeyword("_SUNDISK_SIMPLE");
+            sky.EnableKeyword("_SUNDISK_HIGH_QUALITY");
+            sky.SetFloat("_SunSize", 0.035f);
+            sky.SetFloat("_SunSizeConvergence", 6f);
+            sky.SetFloat("_AtmosphereThickness", 1.1f);
+            sky.SetColor("_SkyTint", new Color(0.55f, 0.58f, 0.62f));
+            sky.SetColor("_GroundColor", new Color(0.33f, 0.31f, 0.29f));
+            sky.SetFloat("_Exposure", 1.1f);
+            EditorUtility.SetDirty(sky);
         }
     }
 }

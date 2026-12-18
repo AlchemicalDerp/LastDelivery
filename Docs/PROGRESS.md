@@ -195,11 +195,12 @@ The Milestone 1 caveats still apply: the RTX is far above mid-range, and the int
 ## Milestone 3: vehicle
 
 **Works**
-- **The test track**, `Assets/Tests/Scenes/Vehicle_Track.unity`, built by `VehicleTrackBuilder.Build`. It is now the first scene in the build; F10 goes on to the diner and the rain street. A floodlit pier yard at night with:
+- **The test track**, `Assets/Tests/Scenes/Vehicle_Track.unity`, built by `VehicleTrackBuilder.Build`. It is now the first scene in the build; F10 goes on to the diner and the rain street. A pier yard with:
   - dry and wet braking lanes side by side, 380 m long, with distance boards;
   - a Belgian block strip (dry half, wet half) and a cobble strip;
   - dry and wet skidpads, 25 m radius;
   - a slalom of seven drums, a crash wall, a parked target car to shoot at, and a garage bay for tuning.
+  - **Lit by day** since the character round, at the owner's request: a sun from the south-west, a procedural sky (`Assets/Settings/Rendering/Sky_Day.mat`), bright sky-blue ambient and a day grade (`Assets/Settings/Rendering/Volume_Day.asset`: a faint haze, light bloom, colour slightly faded). The sodium floodlights stand but are switched off. `VehicleTrackBuilder.Daylight = false` brings back the floodlit night yard. The track's frame times in the tables were measured at night and haven't been re-measured by day; the floodlights' shadows are gone, so it should be no slower. A play test checks the sun, sky and floodlights.
 - **The sedan:** a 1946 Marlowe Six (fictional maker), data in `Assets/Data/Vehicles/Sedan.asset`. 1,680 kg; a straight six of about 105 hp (250 N·m at 1,800 rpm, redline 3,800); a three-speed column shift, changed for the player, slowly; drum brakes all round; soft springs; low-grip tyres.
 - **Handling.** A custom raycast suspension, no WheelColliders. Physics now runs at 100 Hz.
   - Suspension: a spring and damper per wheel and an anti-roll bar per axle. The body rolls in turns and dives under braking.
