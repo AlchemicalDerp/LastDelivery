@@ -10,7 +10,7 @@ Updated after every milestone: what works, what's stubbed, known bugs, and the s
 | 1. Foundation | Done, reviewed |
 | 2. On foot and combat | Done, reviewed |
 | 3. Vehicle | Done, reviewed |
-| Characters (between 3 and 4) | Done, waiting for review |
+| Characters (between 3 and 4) | Review round 1 changes done, waiting for review |
 | 4. District | Not started |
 | 5. City life and police | Not started |
 | 6. Collection Day | Not started |
@@ -323,7 +323,7 @@ Added at the owner's request after the Milestone 3 review. The model is the owne
 
 **Known bugs and limits**
 - **Fixed on the first PC run:** the avatar was built from a crouch-walk frame, because the FBX names no current take and Unity used the first one, `CrouchWalk`. The export now puts `BindPose` first, and a test checks for the T-pose. Two new play tests counted frames rather than seconds; at about 500 fps that was under a tenth of a second, so they now wait in real time.
-- The walk and run cycles have five keys each and look stiff. Feet slide a little at Enzo's walking speed, where the walk clip plays at its 1.6× limit.
+- The generated run cycle has five keys and looks stiff (the walks are now Mixamo's where the files are present). Feet can slide where a clip hits its 0.6×–1.6× pace limit.
 - Sideways steps play the walk forwards. There is no strafe clip.
 - Gunmen seated in the booths squat on the bench; there is no sitting clip. The owner cowers in the cover pose.
 - The undershirt has no sleeves, so every man has bare arms; recolouring can't add a coat. The hat is two cylinders on the head bone.
@@ -346,21 +346,29 @@ The owner liked the model and asked for two changes: use five Mixamo animations 
 
   | Slot | Mixamo clip | Generated fallback | Native speed |
   |---|---|---|---|
-  | Walk | `Walking` | `WalkCycle` | 1.83 m/s (0.85) |
-  | Walk backwards | `Walking_Backwards`, on a new `Back` parameter | the walk played in reverse | 1.10 m/s |
-  | Crouched walk | `Crouched_Walking` | `CrouchWalk` | 1.42 m/s (0.85) |
-  | Moving while hiding low | `Crouched_Walking_1` | `CrouchWalk` | 0.94 m/s (0.85) |
+  | Walk | `Walking` | `WalkCycle` | 1.73 m/s (0.85) |
+  | Walk backwards | `Walking_Backwards`, on a new `Back` parameter | the walk played in reverse | 1.06 m/s |
+  | Crouched walk | `Crouched_Walking` | `CrouchWalk` | 1.23 m/s (0.85) |
+  | Moving while hiding low | `Crouched_Walking_1` | `CrouchWalk` | 0.90 m/s (0.85) |
   | Run | none yet | `RunCycle` | 3.0 m/s |
 
-  Native speeds come from Unity's measure of each clip's travel, or from the travel measured in the file. `HumanoidBody` keeps them per character so Pace matches each clip's stride.
+  Native speeds are Unity's measure of each clip's travel on our model (the fallbacks, measured in the files, are used only if Unity reports none). `HumanoidBody` keeps them per character so Pace matches each clip's stride.
 - `Idle_To_Running` is a one-off start, not a loop, so it is imported but not used. A Mixamo **Running** loop would replace the stiff generated run; an **Idle** and a **Crouch Idle** would replace the still poses, and a **Sitting** clip would let the booth gunmen sit.
-- After adding or removing Mixamo files, run Configure Project and the three scene builders again: the controller and the scenes record which clips are in use.
+- After adding or removing Mixamo files, run Configure Project and the three scene builders again: the controller and the scenes record which clips are in use. The committed controller and scenes use the Mixamo clips, so a fresh clone without the files must run those steps too, or people stand in the T-pose.
 
 **Crouched ragdolls launching**
 - Cause: the ragdoll joints were made when the scene was built, so their limits were measured from the T-pose. A crouch bends the knees and hips far past those limits, so on death the joints snapped the legs straight and threw the body up.
 - Fix: the joints are now made at the moment of death, so their limits sit around the pose the man dies in, with each joint's twist axis along its bone. Bodies that start inside a bench or table are pushed out at no more than 1 m/s, and the killing shot can give the part it hits at most 2.5 m/s.
 
 **Tests.** New in edit mode: the Mixamo files import as humanoid clips with a T-posed avatar (arms level and out, feet on the ground, legs straight), and each walk, sampled on our model, moves the legs and fits the model (head height, feet on the ground, on the spot); backwards and Mixamo pace maths. The controller test now expects the clips found on the machine. New in play mode: Enzo walking backwards uses the backwards clip with his legs moving, and his body stays over his feet walking and running; two crouched gunmen are killed, and no body part may pass 6 m/s, nor the hips rise 0.3 m or slide 1.5 m; ragdoll joints exist only after death.
+
+**Results on the PC (all passing, with the Mixamo files in place):** 123 edit-mode tests (3 new) and 48 play-mode tests (2 new); the Windows build succeeds.
+- Crouched deaths: fastest body part 2.6 m/s, hips rise 0 m, hips slide 0.06 m. Before the fix these men were thrown into the air.
+- On our model: the walk keeps the head at 1.68–1.74 m with a 0.86 m foot swing; the crouched walks keep it at 1.26–1.38 m.
+- Enzo backing away while aiming: Back 1.0, the backwards clip playing forwards at 1.5×, foot swing 0.78 m, hips 0.06 m off centre. Running: hips 0.01 m off centre.
+- Unchanged: wrist on the grip 0.000 m, head hiding low 0.943 m.
+- **Found on the PC runs:** Mixamo's animation-only files have no T-pose, so their avatars came from a walking frame (fixed by `MixamoRig`); and their crouched and backwards walks turn the body off the line of travel, which the first import settings squared up wrongly (fixed by keeping the file's facing).
+- Frame time not re-measured: the clips replace others one for one, so the animation cost shouldn't change.
 
 ## Blockers
 
