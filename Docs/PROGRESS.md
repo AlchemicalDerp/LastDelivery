@@ -327,7 +327,8 @@ Added at the owner's request after the Milestone 3 review. The model is the owne
 - Sideways steps play the walk forwards. There is no strafe clip.
 - With `Sitting_Idle`, the two back-booth gunmen sit facing each other at the booth's aisle end. When they become aware (seen, shot at, or the fight starting) they get up over 0.7 s, sliding out to the booth's open end while their legs blend from sitting to standing, then take cover as before. There is no stand-up clip, so getting up is a slide rather than a step. Without the clip they stand at the booth's open end, as before.
   - Measured: hips 0.55 m up, 0.11 m above the bench, feet on the floor (0.09 m), head top 1.25 m. Shot while seated, a man slumps where he sat (fastest part 1.6 m/s, hips rise 0.01 m). After the fight starts, both are up, back on the nav mesh and heading for cover within 1.5 s.
-  - The punching test now stands its gunman in the aisle first: seated, the spot in front of him is across the table. The owner cowers in the cover pose.
+  - The punching test now stands its gunman in the aisle first: seated, the spot in front of him is across the table.
+  - Tests with `Sitting_Idle` (all passing): 123 edit-mode and 50 play-mode (2 new: the booth men sit until the fight starts; a seated man slumps where he sat). The Windows build succeeds. The owner cowers in the cover pose.
 - The undershirt has no sleeves, so every man has bare arms; recolouring can't add a coat. The hat is two cylinders on the head bone.
 - The Tommy gun's stock passes through the chest.
 - **Not yet judged by a person:** how it looks in motion, the ragdolls in particular.
