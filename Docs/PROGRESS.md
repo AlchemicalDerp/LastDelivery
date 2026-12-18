@@ -9,7 +9,8 @@ Updated after every milestone: what works, what's stubbed, known bugs, and the s
 | 0. Repo setup (docs, git config) | Done |
 | 1. Foundation | Done, reviewed |
 | 2. On foot and combat | Done, reviewed |
-| 3. Vehicle | Done, waiting for review |
+| 3. Vehicle | Done, reviewed |
+| Characters (between 3 and 4) | Done, waiting for review |
 | 4. District | Not started |
 | 5. City life and police | Not started |
 | 6. Collection Day | Not started |
@@ -283,6 +284,56 @@ The 100 Hz physics costs nothing measurable: the integrated-GPU numbers match Mi
 - Things worth trying: the braking lanes dry and wet, and the boards that mark the distance; five hard stops in a row while watching the brake gauge; both skidpads; the cobbles; shooting the target car's tyres, grille and hood; driving into the crash wall; fitting parts in the garage at the south-east end.
 - Screenshots and perf JSON are in the PC's `Logs/` folder: `shot-Vehicle_Track-*.png`, `shot-Combat_Diner-*.png`, `shot-Foundation_Weather-*.png` and `perf-*.json`.
 
+## Characters: the rigged model (between Milestones 3 and 4)
+
+Added at the owner's request after the Milestone 3 review. The model is the owner's own, generated and owned by them, so it is committed.
+
+**Works**
+- **The model:** `Assets/Art/Characters/Male178/Male178.fbx`, a 1.79 m man with a 25-bone humanoid rig, a sleeveless undershirt, trousers and shoes. It is low-poly, with no fingers or face. The source `male178.glb` and the Blender script that turns it into the FBX are in `Source~/` (Unity ignores that folder). The script adds two clips the source lacks:
+  - `Pose_Cover`, a hunched crouch that keeps the top of the head at 0.93 m, under the diner's 1.05 m counter;
+  - `CrouchWalk`, the walk with the hips lowered.
+  - It also adds `BindPose`, the rest T-pose, as the first take. Unity builds the humanoid avatar from the first take's opening frame.
+- **Import rules** (`CharacterModelImporter`): any FBX under `Assets/Art/Characters/` imports as a humanoid, with no materials, and with every take as a looping clip named after its action. A better model can replace this one at the same path, as long as it keeps the clip names.
+- **Animator** (`HumanoidAnimator` builds `Assets/Data/Characters/Humanoid.controller` during Configure Project): Crouch blends a standing tree (idle, walk, run), a crouched tree (crouch, crouch walk) and a hiding-low tree (cover, crouch walk), each blended on Speed. Pace speeds the clips up or slows them so the feet roughly keep up with the ground, between 0.6× and 1.6×. Walking backwards plays the walk backwards.
+- **Body** (`HumanoidBody`, fed by Enzo, the gunmen and the diner owner through `IBodyPose`):
+  - IK puts the right hand on the gun's grip, and the left on the Tommy gun's fore grip (on the revolver only when aiming).
+  - The head turns toward what the character aims at, or for Enzo toward where the camera looks.
+  - Crouching follows each character's height: Enzo's crouch sits between the crouch and cover poses; gunmen in low cover use the cover pose.
+- **Hit zones on the bones:** the head (sphere), the pelvis and chest (boxes) and eight limb capsules (limb hits do 70% damage, as the weapon data already said). Enzo's stay off while he lives; his capsule takes his hits as before.
+- **Ragdolls:** on death the animator stops and the body falls, pushed by the killing shot. Dead bodies are on a new layer, 14 Ragdoll, which collides with floors, furniture, cars and other bodies but not with the living. Bullets and sight pass through it.
+- Getting out of the car puts back each collider's earlier state, so Enzo's ragdoll stays off.
+- If the model or its controller is missing, the builders fall back to the old capsule people.
+
+**Changes that touch gameplay**
+- People are thinner targets than the 0.6 m capsules, and arm and leg hits do 70% damage.
+- The Tommy gun model moved about 0.2 m in toward the chest so the left hand reaches its fore grip. Its muzzle, where its shots start, moved with it. The pistol hold point is unchanged.
+
+**Tests (all passing on the PC).** 120 edit-mode tests (7 new) and 46 play-mode tests (6 new, and one track test extended).
+- Edit mode: the model imports as a humanoid, the clips exist and loop, it is 1.7–1.9 m tall facing +Z with its left foot on its left and its arms level (a T-pose) in the default pose, the controller's parameters, thresholds and IK pass, the Ragdoll layer's collisions and masks, the pace and crouch maths.
+- Play mode, in the diner: everyone wears the model, with eleven ragdoll bodies and no capsule left; the head hit box rides on the head bone; running swings the legs; a gunman's wrist sits on his grip (measured 0.000 m); the head hiding low tops out at 0.943 m; a dead man goes limp, falls (head 1.63 m to 0.94 m) and stops no bullets; Enzo's ragdoll waits for his death. On the track: getting out of the car leaves Enzo's ragdoll off.
+
+**Frame time** at 1920×1080, Direct3D 12, on 18 Dec 2026, same PC, 30 s after a 5 s warm-up. Animating up to six people in the diner (Enzo, the owner, two gunmen and two more from the car) costs nothing measurable.
+
+| Scene | Preset | GPU | Mean | 1% low | p99 | Worst frame | Target | Result |
+|---|---|---|---|---|---|---|---|---|
+| Diner | Normal | RTX 5070 Ti | 571 fps (1.75 ms) | 473 fps | 2.1 ms | 2.7 ms | 60 fps | Pass |
+| Diner | Low | Radeon integrated | 65 fps (15.5 ms) | 57 fps | 17.5 ms | 17.9 ms | 30 fps | Pass |
+| Street | Normal | RTX 5070 Ti | 528 fps (1.89 ms) | 388 fps | 2.6 ms | 7.3 ms | 60 fps | Pass |
+| Street | Low | Radeon integrated | 71 fps (14.1 ms) | 65 fps | 15.3 ms | 15.8 ms | 30 fps | Pass |
+
+**Known bugs and limits**
+- **Fixed on the first PC run:** the avatar was built from a crouch-walk frame, because the FBX names no current take and Unity used the first one, `CrouchWalk`. The export now puts `BindPose` first, and a test checks for the T-pose. Two new play tests counted frames rather than seconds; at about 500 fps that was under a tenth of a second, so they now wait in real time.
+- The walk and run cycles have five keys each and look stiff. Feet slide a little at Enzo's walking speed, where the walk clip plays at its 1.6× limit.
+- Sideways steps play the walk forwards. There is no strafe clip.
+- Gunmen seated in the booths squat on the bench; there is no sitting clip. The owner cowers in the cover pose.
+- The undershirt has no sleeves, so every man has bare arms; recolouring can't add a coat. The hat is two cylinders on the head bone.
+- The Tommy gun's stock passes through the chest.
+- **Not yet judged by a person:** how it looks in motion, the ragdolls in particular.
+
+**For review**
+- Play the build: walk, run, sprint, crouch (C), take cover (Q), aim (right mouse), and shoot the gunmen to see them fall.
+- Screenshots are in the PC's `Logs/` folder: `shot-diner-normal-*.png` and `shot-street-normal-*.png`.
+
 ## Blockers
 
 None.
@@ -306,6 +357,11 @@ None.
   - Layers 12 Vehicles and 13 VehicleParts. The tyre hit spheres on 13 collide with nothing; only bullets look for them.
   - Enzo rides at the seat instead of being parented to the car, so his colliders don't join the car's rigidbody.
   - Gear changes are automatic only. A manual mode can come later if wanted.
+- **Character decisions.**
+  - One rigged model for everyone, recoloured per role (Enzo dark, gunmen brown, the heavy blue-grey, the owner in his apron colour).
+  - Hit zones live on the bones and double as the ragdoll. Enzo keeps his capsule for incoming hits so enemy aim and cover rules don't change.
+  - Layer 14 Ragdoll for the dead.
+  - The gun stays where the gameplay code puts it, and the hands follow it with IK, rather than the animation placing the gun. Aim and shot origins don't depend on the clips.
 - **Deferred to Milestone 4:** GPU Resident Drawer and Adaptive Probe Volumes. They pay off with a full district of static geometry, not a single street.
 - **OpenStreetMap attribution.** OSM data is under the ODbL license, so the game's credits must say "© OpenStreetMap contributors" once map import uses it (Milestone 4).
 
@@ -329,7 +385,7 @@ These need a human answer before the affected milestone. Until then, they're mar
 Things that have to be done by hand in the editor or outside the repo.
 
 1. ~~Install Unity Hub and a Unity 6 LTS editor.~~ Done: **Unity 6000.7.0f1** with Windows Build Support (IL2CPP), Personal license.
-2. Run `git lfs install` once on the PC before the first commit that adds binary assets.
+2. ~~Run `git lfs install` once on the PC before the first commit that adds binary assets.~~ Done (git-lfs 3.8.0).
 3. Configure Unity's merge tool for git. In a terminal in the repo folder, the editor version is 6000.7.0f1:
    ```
    git config merge.unityyamlmerge.name "Unity SmartMerge"
@@ -346,6 +402,7 @@ Things that have to be done by hand in the editor or outside the repo.
    "/c/Program Files/Unity/Hub/Editor/6000.7.0f1/Editor/Unity.exe" -batchmode -projectPath . -runTests -testPlatform PlayMode -testResults Logs/playmode-results.xml -logFile Logs/playmode.log
    "/c/Program Files/Unity/Hub/Editor/6000.7.0f1/Editor/Unity.exe" -batchmode -quit -projectPath . -executeMethod LastDelivery.EditorTools.BuildTools.BuildWindows -logFile Logs/build.log
    ```
-   Run Configure Project before the first editor session on a fresh clone: it switches the input handler, which only takes effect after the editor restarts.
+   Run Configure Project before the first editor session on a fresh clone: it switches the input handler, which only takes effect after the editor restarts. It also builds the people's animator controller from the character model.
+   To rebuild the character FBX from its source (Blender 4.2+, or Python with the `bpy` module), run `python make_fbx.py -- ../Male178.fbx` in `Assets/Art/Characters/Male178/Source~/`.
 5. **Perf runs** now open the vehicle track by default. Add `-ld-scene Combat_Diner` or `-ld-scene Foundation_Weather` to measure the others.
 6. **Measure the Normal preset on a mid-range GPU** (roughly RTX 3060 or RX 6600 class) when one is available, using the perf-run command above.
