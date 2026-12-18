@@ -5,6 +5,7 @@ using LastDelivery.Player;
 using LastDelivery.Vehicles;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using L = LastDelivery.Game.VehicleTrackLayout;
@@ -133,6 +134,20 @@ namespace LastDelivery.Tests
                 Assert.That(c.WheelCount, Is.EqualTo(4), c.name);
                 Assert.That(c.Definition, Is.Not.Null, $"{c.name}: configured by the kit.");
             }
+        }
+
+        [UnityTest]
+        public IEnumerator TheKeysAreLive()
+        {
+            yield return null;
+            var enabled = InputSystem.ListEnabledActions();
+            Assert.That(enabled.Exists(a => a.actionMap.name == "OnFoot" && a.name == "Move"), Is.True, "WASD walks.");
+            Assert.That(enabled.Exists(a => a.actionMap.name == "OnFoot" && a.name == "EnterVehicle"), Is.True, "F gets in.");
+            Assert.That(enabled.Exists(a => a.actionMap.name == "Debug" && a.name == "ToggleTelemetry"), Is.True, "Debug keys.");
+            Assert.That(driver.TryEnter(car), Is.True);
+            yield return null;
+            enabled = InputSystem.ListEnabledActions();
+            Assert.That(enabled.Exists(a => a.actionMap.name == "Vehicle" && a.name == "Throttle"), Is.True, "W drives.");
         }
 
         [UnityTest]

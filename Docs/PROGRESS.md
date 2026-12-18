@@ -234,9 +234,9 @@ The Milestone 1 caveats still apply: the RTX is far above mid-range, and the int
 | Crash wall at 33 mph (14.6 m/s) | one dent, two windows broken, radiator down to 28% and leaking, engine still running | Damage |
 
 **Tests (all passing).**
-- 112 edit-mode tests, 29 of them new: the spec ranges (mass, power, 0–60, top speed), the rev limiter, brake fade and cooling, repeated stops, wet stopping, tyre grip and the friction circle, the cornering curve, steering, suspension, the gearbox and reverse, tuning, damage, the stop log, the lap route, the new layers, 100 Hz physics, the sedan and parts data, and the new debug keys.
-- 39 play-mode tests: the 21 from before and 18 on the track:
-  - the scene runs without errors, each car has one controller, and the car settles on its springs;
+- 113 edit-mode tests, 30 of them new: the spec ranges (mass, power, 0–60, top speed), the rev limiter, brake fade and cooling, repeated stops, wet stopping, tyre grip and the friction circle, the cornering curve, steering, suspension, the gearbox and reverse, tuning, damage, the stop log, the lap route, the new layers, 100 Hz physics, the sedan and parts data, the new debug keys, and a check that every scene in the build has its input wired.
+- 40 play-mode tests: the 21 from before and 19 on the track:
+  - the scene runs without errors, the keys are live on foot and at the wheel, each car has one controller, and the car settles on its springs;
   - Enzo gets in and out; asking to get out at speed brakes first;
   - 0–60, lean in a corner, nose dive under braking;
   - hot drums stop far longer, repeated stops heat them, the wet lane stops much longer, the wet pad slides where the dry one grips, cobbles shake the car;
@@ -273,6 +273,7 @@ The 100 Hz physics costs nothing measurable: the integrated-GPU numbers match Mi
 - **Crash force.** Unity reports only part of a crash's impulse with the first contact; a 33 mph wall hit read 2,224 of about 23,000 N·s. Damage and crash sounds now use the closing speed times the effective mass. The damage scale was retuned so that crash costs the radiator about 70%, not all of it.
 - **Parked cars slept through shots.** A shot woke the car and the same step put it back to sleep. A parked car now has to be still for half a second before it sleeps.
 - **Headlights too dim to see** (intensity 30, the street scene's value). Raised to 220. The escape car is now grey rather than black, so its lean shows at night; P in the garage paints it black.
+- **No keys in the first build of the track** (found in the first play). Enzo, the driver and the debug keys were saved without the input asset, so only F1, which reads the keyboard directly, did anything. The builder had loaded the asset before creating the car's materials and meshes, which reloads it, and the stale reference saved as empty. The tests all passed because they drive by script. The builder now loads the asset just before use and checks every component; an edit-mode test reads each built scene for an empty input reference, and a play test checks the keys are live.
 - On Low, away from the floodlights, only the headlights light anything, and the yard corners are very dark.
 - Road spray shows as soft blue blobs behind the wheels in the rain.
 - **Not yet judged by a person:** whether driving is "heavy and floaty but fun". The steering, assist and grip values are in `Sedan.asset`.

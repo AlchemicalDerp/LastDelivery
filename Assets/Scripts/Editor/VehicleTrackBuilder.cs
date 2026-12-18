@@ -64,9 +64,6 @@ namespace LastDelivery.EditorTools
             var sedan = VehicleData.Sedan;
             if (sedan == null)
                 Fail("[Track] Sedan data missing.");
-            var inputActions = AssetDatabase.LoadAssetAtPath<InputActionAsset>(InputActionsPath);
-            if (inputActions == null)
-                Fail($"[Track] Input actions not found at {InputActionsPath}.");
             var onFoot = AssetDatabase.LoadAssetAtPath<OnFootConfig>(ProjectSetup.OnFootConfigPath);
             if (onFoot == null)
                 Fail("[Track] OnFootConfig missing; run Configure Project first.");
@@ -93,6 +90,10 @@ namespace LastDelivery.EditorTools
             VehicleKit.BuildSedan(L.TargetCarName, cars, L.TargetCar, L.TargetCarYaw, sedan, carMaterials,
                 new Color(0.22f, 0.04f, 0.05f), "7B 2210", headlightShadows: false);
 
+            // Load the input asset only now, and again before the systems. Creating materials, meshes
+            // and data assets can reload it, and a reference taken before that saves as empty: the
+            // first build of this scene left Enzo, the driver and the debug keys with no input at all.
+            var inputActions = LoadInputActions();
             var revolver = CombatData.Revolver;
             var tommy = CombatData.TommyGun;
             var enzo = CharacterKit.BuildEnzo(L.EnzoStart, 90f, people, inputActions, onFoot,
@@ -107,7 +108,9 @@ namespace LastDelivery.EditorTools
             // halves are hosed down either way.
             SetField(rain, "intensity", 0f);
             var noir = FoundationSceneBuilder.BuildVolumes();
+            inputActions = LoadInputActions();
             BuildSystems(inputActions, enzo, driver, noir, player, garageBay);
+            CheckInputWired(inputActions);
 
             EnsureFolder("Assets/Tests/Scenes");
             EditorSceneManager.SaveScene(scene, ScenePath);
@@ -333,6 +336,34 @@ namespace LastDelivery.EditorTools
         }
 
         // ------------------------------------------------------------------ Camera and systems
+
+        static InputActionAsset LoadInputActions()
+        {
+            var inputActions = AssetDatabase.LoadAssetAtPath<InputActionAsset>(InputActionsPath);
+            if (inputActions == null)
+                Fail($"[Track] Input actions not found at {InputActionsPath}.");
+            return inputActions;
+        }
+
+        /// <summary>
+        /// Sets the input asset again on any component where it came out empty (its keys would do
+        /// nothing), says so in the log, and fails the build if it still won't stick.
+        /// </summary>
+        static void CheckInputWired(InputActionAsset inputActions)
+        {
+            foreach (var behaviour in Object.FindObjectsByType<MonoBehaviour>())
+            {
+                var so = new SerializedObject(behaviour);
+                var property = so.FindProperty("inputActions");
+                if (property == null || property.propertyType != SerializedPropertyType.ObjectReference || property.objectReferenceValue != null)
+                    continue;
+                Debug.LogWarning($"[Track] {behaviour.GetType().Name} on {behaviour.name} had no input actions; set again.");
+                property.objectReferenceValue = inputActions;
+                so.ApplyModifiedPropertiesWithoutUndo();
+                if (new SerializedObject(behaviour).FindProperty("inputActions").objectReferenceValue == null)
+                    Fail($"[Track] {behaviour.GetType().Name} on {behaviour.name} has no input actions.");
+            }
+        }
 
         static void BuildVehicleCamera(PlayerDriver driver, InputActionAsset inputActions, int env)
         {

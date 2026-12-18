@@ -167,6 +167,18 @@ namespace LastDelivery.Tests
         }
 
         [Test]
+        public void EveryInputReferenceInTheBuiltScenesIsSet()
+        {
+            // The play tests drive by script, so an unwired input asset passes them; only the keys die.
+            foreach (var scene in EditorBuildSettings.scenes)
+            {
+                var text = System.IO.File.ReadAllText(scene.path);
+                Assert.That(text, Does.Not.Contain("inputActions: {fileID: 0}"),
+                    $"{scene.path}: a component has no input actions, so its keys do nothing.");
+            }
+        }
+
+        [Test]
         public void VehicleLayersExistAndPartsCollideWithNothing()
         {
             Assert.That(LayerMask.LayerToName(LastDelivery.Combat.Gunfire.VehiclesLayer), Is.EqualTo("Vehicles"));
