@@ -251,7 +251,7 @@ namespace LastDelivery.Vehicles
             coolantLeakRate = 0.03f,
             overheatDamage = 4f,
             impactThreshold = 2500f,
-            frontImpactDamage = 0.006f,
+            frontImpactDamage = 0.0013f,
             glassBreakImpulse = 9000f,
             flatGrip = 0.55f,
             flatDrop = 0.08f,

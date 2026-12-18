@@ -6,6 +6,9 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
+    path: Assets/Tests/Scenes/Vehicle_Track.unity
+    guid: b39b825f75e02e744b2715970b5cc200
+  - enabled: 1
     path: Assets/Tests/Scenes/Combat_Diner.unity
     guid: 4c21154aa5d007247b5cb47253321d09
   - enabled: 1

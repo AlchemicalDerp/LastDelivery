@@ -89,6 +89,7 @@ namespace LastDelivery.Vehicles
         VehicleSpec spec;
         readonly WheelState[] state = new WheelState[4];
         readonly float[] lastCompression = new float[4];
+        float stillFor;
         readonly float[] spin = new float[4];
         readonly RaycastHit[] groundHit = new RaycastHit[4];
         readonly SurfaceSample[] surface = new SurfaceSample[4];
@@ -278,6 +279,9 @@ namespace LastDelivery.Vehicles
             Physics.SyncTransforms();
             rb.linearVelocity = rotation * Vector3.forward * speed;
             rb.angularVelocity = Vector3.zero;
+            // Telemetry reads true at once, before the next physics step (getting out checks it).
+            ForwardSpeed = speed;
+            stillFor = 0f;
             lastVelocity = rb.linearVelocity;
             smoothedAcceleration = Vector3.zero;
             steerAngle = 0f;
@@ -323,6 +327,7 @@ namespace LastDelivery.Vehicles
             if (!HasDriver && rb.IsSleeping())
             {
                 brakes.Cool(spec.brakes, 0f, dt);
+                stillFor = 0f;
                 return;
             }
 
@@ -347,7 +352,11 @@ namespace LastDelivery.Vehicles
             brakes.Heat(spec.brakes, brakeWork);
             brakes.Cool(spec.brakes, ForwardSpeed, dt);
 
-            if (!HasDriver && velocity.sqrMagnitude < 0.0025f && rb.angularVelocity.sqrMagnitude < 0.0025f && AllGrounded())
+            // A parked car sleeps once it has been still a moment. Not at once: something that wakes it
+            // (a shot tyre, a nudge) starts from rest, and would be put straight back to sleep.
+            bool still = !HasDriver && velocity.sqrMagnitude < 0.0025f && rb.angularVelocity.sqrMagnitude < 0.0025f && AllGrounded();
+            stillFor = still ? stillFor + dt : 0f;
+            if (stillFor > 0.5f)
                 rb.Sleep();
         }
 

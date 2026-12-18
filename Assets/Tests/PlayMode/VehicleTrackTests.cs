@@ -122,6 +122,20 @@ namespace LastDelivery.Tests
         }
 
         [UnityTest]
+        public IEnumerator EachCarHasOneControllerWithFourWheels()
+        {
+            yield return null;
+            var controllers = Object.FindObjectsByType<VehicleController>();
+            Assert.That(controllers.Length, Is.EqualTo(2), "The escape car and the target car.");
+            foreach (var c in controllers)
+            {
+                Assert.That(c.GetComponents<VehicleController>().Length, Is.EqualTo(1), $"{c.name}: one controller.");
+                Assert.That(c.WheelCount, Is.EqualTo(4), c.name);
+                Assert.That(c.Definition, Is.Not.Null, $"{c.name}: configured by the kit.");
+            }
+        }
+
+        [UnityTest]
         public IEnumerator TheCarSettlesOnItsSprings()
         {
             yield return Seconds(3f);
@@ -198,8 +212,12 @@ namespace LastDelivery.Tests
                 yield return new WaitForFixedUpdate();
                 t += Time.fixedDeltaTime;
             }
+            Report($"0-60 mph: {t:0.0} s");
             Assert.That(t, Is.InRange(15f, 22f), $"0–60 mph took {t:0.0} s.");
         }
+
+        /// <summary>Writes a measured figure to the log, for the progress notes.</summary>
+        static void Report(string line) => Debug.Log("[Measure] " + line);
 
         [UnityTest]
         public IEnumerator TheBodyLeansHardInACorner()
@@ -212,8 +230,10 @@ namespace LastDelivery.Tests
             car.Teleport(circle[0], 270f, 12f);
             pilot.SetRoute(circle, new[] { 12f }, true);
             yield return Seconds(5f);
-            Assert.That(car.LateralG, Is.LessThan(-0.4f), "Turning left: pulled to the left.");
+            float lateral = car.LateralG;
+            Assert.That(lateral, Is.LessThan(-0.4f), "Turning left: pulled to the left.");
             yield return MeanRoll(2f);
+            Report($"Dry skidpad, 25 m radius at 12 m/s: {-lateral:0.00} g, body roll {measured:0.0} deg");
             Assert.That(measured, Is.GreaterThan(3f), $"Leans out of the turn (right side down): {measured:0.0}°.");
             Vector3 fromCentre = car.transform.position - c;
             fromCentre.y = 0f;
@@ -234,6 +254,7 @@ namespace LastDelivery.Tests
                 yield return new WaitForFixedUpdate();
                 maxPitch = Mathf.Max(maxPitch, car.BodyPitch);
             }
+            Report($"Full brake from 45 mph: nose dive {maxPitch:0.0} deg, {-car.LongitudinalG:0.00} g");
             Assert.That(maxPitch, Is.GreaterThan(1.2f), $"Nose dive {maxPitch:0.0}°.");
             Assert.That(car.LongitudinalG, Is.LessThan(-0.3f));
         }
@@ -245,6 +266,7 @@ namespace LastDelivery.Tests
             float cold = measured;
             yield return BrakeTest(L.DryLaneX, 40f, car.Spec.brakes.fadeEnd - 40f);
             float hot = measured;
+            Report($"40-0 mph, dry: cold drums {cold:0.0} m, hot drums ({car.Spec.brakes.fadeEnd - 40f:0} C) {hot:0.0} m");
             Assert.That(cold, Is.InRange(15f, 35f), $"Cold stop from 40 mph: {cold:0.0} m.");
             Assert.That(hot, Is.GreaterThan(cold * 1.3f), $"Hot {hot:0.0} m against cold {cold:0.0} m.");
         }
@@ -259,6 +281,7 @@ namespace LastDelivery.Tests
                 if (i == 0)
                     first = measured;
             }
+            Report($"Five 50-0 mph stops back to back: first {first:0.0} m, fifth {measured:0.0} m, drums {car.BrakeTemperature:0} C");
             Assert.That(car.BrakeTemperature, Is.GreaterThan(car.Spec.brakes.fadeStart), $"Drums at {car.BrakeTemperature:0} °C.");
             Assert.That(measured, Is.GreaterThan(first * 1.15f), $"Fifth stop {measured:0.0} m, first {first:0.0} m.");
         }
@@ -271,6 +294,7 @@ namespace LastDelivery.Tests
             car.SetBrakeTemperature(20f);
             yield return BrakeTest(L.WetLaneX, 40f);
             float wet = measured;
+            Report($"40-0 mph, cold drums: dry {dry:0.0} m, wet {wet:0.0} m ({wet / dry:0.00}x)");
             Assert.That(wet, Is.GreaterThan(dry * 1.3f), $"Wet {wet:0.0} m against dry {dry:0.0} m.");
             Assert.That(car.GetWheel(0).wetness, Is.EqualTo(1f));
         }
@@ -288,6 +312,7 @@ namespace LastDelivery.Tests
                 yield return Seconds(6f);
                 Vector3 off = car.transform.position - pad;
                 off.y = 0f;
+                Report($"{label} skidpad at 12.5 m/s: ends {off.magnitude:0.0} m from the centre of a 25 m circle");
                 if (label == "dry")
                     Assert.That(off.magnitude, Is.LessThan(L.SkidpadRadius + 4f), "Holds the dry circle.");
                 else
@@ -322,6 +347,7 @@ namespace LastDelivery.Tests
                 else
                     cobbles = variance;
             }
+            Report($"Suspension travel (std dev, front left): asphalt {Mathf.Sqrt(Mathf.Max(0f, asphalt)) * 1000f:0.0} mm, cobbles {Mathf.Sqrt(Mathf.Max(0f, cobbles)) * 1000f:0.0} mm");
             Assert.That(cobbles, Is.GreaterThan(asphalt * 4f + 1e-6f), "The suspension works over the stones.");
         }
 
@@ -362,6 +388,7 @@ namespace LastDelivery.Tests
             // The hit box rides with the body, so its height is that corner's height.
             float before = tyre.bounds.center.y;
             yield return Seconds(1.5f);
+            Report($"Shot tyre: that corner drops {(before - tyre.bounds.center.y) * 100f:0.0} cm");
             Assert.That(tyre.bounds.center.y, Is.LessThan(before - 0.03f), "That corner drops.");
         }
 
@@ -418,6 +445,7 @@ namespace LastDelivery.Tests
                 yield return new WaitForFixedUpdate();
             }
             var damage = car.Damage;
+            Report($"Wall at about 30 mph: {damage.DentCount} dents, {damage.BrokenWindows} windows broken, radiator {damage.State.RadiatorFraction:P0}, engine running {car.EngineRunning}");
             Assert.That(damage.DentCount, Is.GreaterThan(0), "Dented.");
             Assert.That(damage.BrokenWindows, Is.GreaterThan(0), "Glass broke.");
             Assert.That(damage.State.RadiatorFraction, Is.LessThan(1f), "The nose took it: radiator damaged.");
@@ -456,6 +484,7 @@ namespace LastDelivery.Tests
             yield return Seconds(5f);
             yield return MeanRoll(2f);
             float tuned = measured;
+            Report($"Skidpad roll: stock {stock:0.0} deg, heavy-duty springs {tuned:0.0} deg");
             Assert.That(tuned, Is.LessThan(stock * 0.85f), $"Tuned {tuned:0.0}° against stock {stock:0.0}°.");
             car.Tune.Remove(springs);
             Object.Destroy(pilot);

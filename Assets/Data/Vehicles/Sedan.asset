@@ -1,0 +1,96 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4295864f8cbe430b824323dfe79ad8f9, type: 3}
+  m_Name: Sedan
+  m_EditorClassIdentifier: LastDelivery.Runtime::LastDelivery.Vehicles.VehicleDefinition
+  dataVersion: 2
+  id: marlowe_six
+  make: Marlowe
+  model: Six
+  year: 1946
+  bodyStyle: Four-door sedan
+  body:
+    mass: 1680
+    centerOfMassHeight: 0.66
+    centerOfMassForward: 0.12
+    dragArea: 1.45
+    rollingResistance: 0.016
+    wheelbase: 2.95
+    track: 1.48
+    size: {x: 1.9, y: 1.55, z: 5.1}
+  engine:
+    idleRpm: 550
+    redlineRpm: 3800
+    torqueCurve:
+    - {x: 550, y: 190}
+    - {x: 1200, y: 236}
+    - {x: 1800, y: 250}
+    - {x: 2600, y: 240}
+    - {x: 3400, y: 220}
+    - {x: 3800, y: 196}
+    engineBrakeTorque: 45
+  gearbox:
+    ratios:
+    - 2.82
+    - 1.61
+    - 1
+    reverseRatio: 3.6
+    finalDrive: 3.9
+    shiftTime: 0.75
+    efficiency: 0.85
+    upshiftRpm: 3450
+    downshiftRpm: 1300
+    launchRpm: 1500
+  brakes:
+    maxForce: 10500
+    frontBias: 0.58
+    heatCapacity: 4500
+    ambientTemperature: 20
+    coolingAtRest: 0.004
+    coolingPerSpeed: 0.0009
+    fadeStart: 150
+    fadeEnd: 420
+    fadeFloor: 0.4
+    handbrakeForce: 6000
+  steering:
+    maxLock: 34
+    highSpeedLock: 7
+    highSpeedReference: 36
+    rate: 95
+    rateAtSpeed: 0.5
+    returnRate: 120
+    counterSteerAssist: 0.35
+  suspension:
+    restLength: 0.5
+    travel: 0.34
+    springRate: 23000
+    bumpDamping: 1600
+    reboundDamping: 2100
+    antiRoll: 3000
+    wheelRadius: 0.37
+    forceHeight: 0.18
+  tires:
+    peakFriction: 0.82
+    slideFriction: 0.78
+    peakSlipAngle: 9
+    falloff: 1.4
+    wetGrip: 0.58
+  damage:
+    engineHealth: 150
+    radiatorHealth: 60
+    coolantLeakRate: 0.03
+    overheatDamage: 4
+    impactThreshold: 2500
+    frontImpactDamage: 0.0013
+    glassBreakImpulse: 9000
+    flatGrip: 0.55
+    flatDrop: 0.08

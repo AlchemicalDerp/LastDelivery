@@ -17,6 +17,7 @@ namespace LastDelivery.Vehicles
         static AudioClip engineClip, skidClip, hornClip, crashClip;
 
         VehicleController vehicle;
+        float lastCrashAt = float.NegativeInfinity;
         AudioSource engine, skid, horn, crash;
         AudioLowPassFilter engineFilter;
         float skidLevel;
@@ -104,9 +105,10 @@ namespace LastDelivery.Vehicles
 
         void OnCollisionEnter(Collision collision)
         {
-            float impulse = collision.impulse.magnitude;
-            if (impulse < 1500f)
+            float impulse = VehicleDamage.ImpactImpulse(collision, vehicle != null ? vehicle.Body : null);
+            if (impulse < 1500f || Time.time - lastCrashAt < 0.15f)
                 return;
+            lastCrashAt = Time.time;
             crash.pitch = Random.Range(0.85f, 1.1f);
             crash.PlayOneShot(crashClip, Mathf.Clamp01(impulse / 20000f));
         }

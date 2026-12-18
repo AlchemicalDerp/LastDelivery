@@ -1,0 +1,33 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 034d557f9ab745c9aa5464559caa03a5, type: 3}
+  m_Name: racing_tires
+  m_EditorClassIdentifier: LastDelivery.Runtime::LastDelivery.Vehicles.TuningPart
+  dataVersion: 2
+  id: racing_tires
+  displayName: Racing-compound tires
+  category: 3
+  description: Softer rubber from the dirt tracks. Grips better, wears faster.
+  price: 60
+  modifiers:
+    torqueScale: 1
+    redlineAdd: 0
+    brakeForceScale: 1
+    brakeHeatCapacityScale: 1
+    fadeStartAdd: 0
+    springScale: 1
+    damperScale: 1
+    antiRollScale: 1
+    rideHeightAdd: 0
+    gripScale: 1.08
+    wetGripScale: 1.05
+    massAdd: 0

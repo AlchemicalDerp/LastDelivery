@@ -89,7 +89,7 @@ namespace LastDelivery.EditorTools
 
             var cars = new GameObject("Cars").transform;
             var player = VehicleKit.BuildSedan(L.PlayerCarName, cars, L.PlayerCarStart, 0f, sedan, carMaterials,
-                new Color(0.035f, 0.035f, 0.04f), "2N 4417", headlightShadows: true);
+                new Color(0.3f, 0.31f, 0.32f), "2N 4417", headlightShadows: true); // grey: lean shows; black at night is a silhouette
             VehicleKit.BuildSedan(L.TargetCarName, cars, L.TargetCar, L.TargetCarYaw, sedan, carMaterials,
                 new Color(0.22f, 0.04f, 0.05f), "7B 2210", headlightShadows: false);
 

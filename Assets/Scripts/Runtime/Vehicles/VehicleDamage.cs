@@ -24,6 +24,8 @@ namespace LastDelivery.Vehicles
         [SerializeField] int maxHoles = 40;
 
         VehicleController vehicle;
+        float lastImpactAt = float.NegativeInfinity;
+        float lastImpact;
         VehicleDamageState damageState;
         readonly Dictionary<MeshFilter, Mesh> originalMeshes = new Dictionary<MeshFilter, Mesh>();
         readonly Queue<GameObject> holes = new Queue<GameObject>();
@@ -158,12 +160,37 @@ namespace LastDelivery.Vehicles
 
         // ------------------------------------------------------------------ Crashes
 
+        /// <summary>
+        /// How hard a blow was, N·s. PhysX spreads a crash over each hull collider that touches and
+        /// over the next few steps, so the impulse of the first contact alone reads far too low (a
+        /// 15 m/s wall hit showed a tenth of the car's momentum). The closing speed along the contact
+        /// normal times the effective mass is the momentum the crash has to take out.
+        /// </summary>
+        public static float ImpactImpulse(Collision collision, Rigidbody body)
+        {
+            float reported = collision.impulse.magnitude;
+            if (collision.contactCount == 0 || body == null)
+                return reported;
+            var normal = collision.GetContact(0).normal;
+            float closing = Mathf.Abs(Vector3.Dot(collision.relativeVelocity, normal));
+            float mass = body.mass;
+            var other = collision.rigidbody;
+            if (other != null && !other.isKinematic)
+                mass = mass * other.mass / (mass + other.mass);
+            return Mathf.Max(reported, closing * mass);
+        }
+
         void OnCollisionEnter(Collision collision)
         {
             var settings = vehicle.Spec.damage;
-            float impulse = collision.impulse.magnitude;
+            float impulse = ImpactImpulse(collision, vehicle.Body);
             if (impulse < settings.impactThreshold || collision.contactCount == 0)
                 return;
+            // One crash touches several hull boxes at once; count it once.
+            if (Time.time - lastImpactAt < 0.15f && impulse <= lastImpact * 1.2f)
+                return;
+            lastImpactAt = Time.time;
+            lastImpact = impulse;
             var contact = collision.GetContact(0);
             float excess = impulse - settings.impactThreshold;
 

@@ -8,8 +8,8 @@ Updated after every milestone: what works, what's stubbed, known bugs, and the s
 |---|---|
 | 0. Repo setup (docs, git config) | Done |
 | 1. Foundation | Done, reviewed |
-| 2. On foot and combat | Done, waiting for review |
-| 3. Vehicle | Not started |
+| 2. On foot and combat | Done, reviewed |
+| 3. Vehicle | Done, waiting for review |
 | 4. District | Not started |
 | 5. City life and police | Not started |
 | 6. Collection Day | Not started |
@@ -191,6 +191,97 @@ The Milestone 1 caveats still apply: the RTX is far above mid-range, and the int
 - Things worth trying: fighting from the counter vs. the booths; flanking through the kitchen; grabbing a gunman and using him while the others shoot; intimidating the owner; picking up the Tommy gun after the heavy drops it.
 - Screenshots and perf JSON are in the PC's `Logs/` folder: `shot-diner-*.png`, `shot-street-*.png`, `perf-*.json`.
 
+## Milestone 3: vehicle
+
+**Works**
+- **The test track**, `Assets/Tests/Scenes/Vehicle_Track.unity`, built by `VehicleTrackBuilder.Build`. It is now the first scene in the build; F10 goes on to the diner and the rain street. A floodlit pier yard at night with:
+  - dry and wet braking lanes side by side, 380 m long, with distance boards;
+  - a Belgian block strip (dry half, wet half) and a cobble strip;
+  - dry and wet skidpads, 25 m radius;
+  - a slalom of seven drums, a crash wall, a parked target car to shoot at, and a garage bay for tuning.
+- **The sedan:** a 1946 Marlowe Six (fictional maker), data in `Assets/Data/Vehicles/Sedan.asset`. 1,680 kg; a straight six of about 105 hp (250 N·m at 1,800 rpm, redline 3,800); a three-speed column shift, changed for the player, slowly; drum brakes all round; soft springs; low-grip tyres.
+- **Handling.** A custom raycast suspension, no WheelColliders. Physics now runs at 100 Hz.
+  - Suspension: a spring and damper per wheel and an anti-roll bar per axle. The body rolls in turns and dives under braking.
+  - Tyres: a slip-angle curve inside a friction circle, so braking in a turn uses up cornering grip. A locked or spinning wheel keeps about a third of its side grip. Wet surfaces cut grip to 58%.
+  - Drum brakes heat with every stop and fade between 150 °C and 420 °C. They cool faster at speed.
+  - Steering: a slow ratio, less lock at speed, and a light counter-steer assist when the back steps out.
+  - Surfaces: asphalt, Belgian block, cobbles and concrete, each with its own grip. The stones shake the suspension.
+- **Getting in and out.** F near a front door gets in: Enzo holsters and sits, and a driver figure appears in the car. F again gets out at the driver's door, or the passenger's if that side is blocked. At speed he brakes to a stop first. A message says when neither door has room.
+- **Driving camera:** a chase camera that lags the heading and widens with speed. Mouse or stick looks around and recentres after 2 s; C looks back.
+- **Damage.**
+  - Crashes dent the body panels where they hit, break the nearest windows when hard enough, and hits to the nose damage the radiator and engine.
+  - Bullets: a shot tyre goes flat (that corner drops and the car pulls). A holed radiator leaks and steams until the engine overheats. Hits to the hood damage the engine, which misfires, smokes and stalls. Bullet holes stay on the body.
+  - Cars are shot to a stop; nothing in the code makes them explode.
+- **Tuning hook** (`VehicleTune`, parts in `Assets/Data/Vehicles/Tuning/`): eight parts in four groups. Engine: milled head, dual carburetors, split exhaust manifold. Suspension: lowering blocks, heavy-duty springs and shocks. Brakes: hard linings, bigger drums. Tyres: racing compound. Each changes the car's numbers. Paint (six period colours) and plates are cosmetic. Prices are placeholders, marked `TODO(history)`.
+- **HUD** (IMGUI placeholder): speed, gear, tachometer, brake temperature with a word for it, damage warnings and prompts. F4 opens telemetry: g-forces, roll and pitch, each wheel's load, slip and surface, and a log of the last six stops (distance, start speed, drum temperature, wet or dry). F7 toggles the rain.
+- **Sound and effects:** a procedural engine whose pitch follows the revs, tyre squeal, a two-tone horn and crash thumps; tyre smoke on dry ground, road spray in the wet, radiator steam, engine smoke and glass shards.
+
+**Measured on the track.** Each figure comes from a play-mode test, which logs it as `[Measure]` in `Logs/PlayMode.log`.
+
+| What | Result | Shows |
+|---|---|---|
+| 0–60 mph | 17.2 s (DESIGN.md: 15–22 s) | |
+| Top speed | in the 75–95 mph range by an edit-mode test; not driven | |
+| Dry skidpad, 25 m radius at 12 m/s | 0.54 g, body roll 4.4° | **Lean** |
+| Full brake from 45 mph | nose dives 3.1°, 0.57 g | Lean |
+| 40–0 mph, dry | 29.8 m with cold drums, 52.8 m with hot ones (380 °C) | **Brake fade**, 1.8× |
+| Five 50–0 mph stops back to back | 45.1 m the first, 69.6 m the fifth; drums at 380 °C | Brake fade |
+| 40–0 mph, cold drums | 29.8 m dry, 47.8 m wet | **Wet-grip loss**, 1.6× |
+| Skidpads at 12.5 m/s | holds the 25 m circle dry; washes out to 37.6 m in the wet | Wet-grip loss |
+| Cobbles against asphalt | suspension travel 9.9 mm against 1.5 mm (standard deviation) | |
+| Heavy-duty springs | skidpad roll 3.4° against 4.4° stock | Tuning |
+| Shot tyre | that corner drops 5.9 cm | Damage |
+| Crash wall at 33 mph (14.6 m/s) | one dent, two windows broken, radiator down to 28% and leaking, engine still running | Damage |
+
+**Tests (all passing).**
+- 112 edit-mode tests, 29 of them new: the spec ranges (mass, power, 0–60, top speed), the rev limiter, brake fade and cooling, repeated stops, wet stopping, tyre grip and the friction circle, the cornering curve, steering, suspension, the gearbox and reverse, tuning, damage, the stop log, the lap route, the new layers, 100 Hz physics, the sedan and parts data, and the new debug keys.
+- 39 play-mode tests: the 21 from before and 18 on the track:
+  - the scene runs without errors, each car has one controller, and the car settles on its springs;
+  - Enzo gets in and out; asking to get out at speed brakes first;
+  - 0–60, lean in a corner, nose dive under braking;
+  - hot drums stop far longer, repeated stops heat them, the wet lane stops much longer, the wet pad slides where the dry one grips, cobbles shake the car;
+  - a shot tyre goes flat, a holed radiator steams, shooting the engine stops the car without an explosion, the crash wall dents the car and breaks glass (and the garage repairs it);
+  - heavy-duty springs lean less.
+
+**Controls (driving).** F get in / get out, W accelerate, S brake (held at a stop: reverse), A D steer, Space handbrake, H horn, mouse look, C look back, F4 telemetry, F7 rain, F1 hide the controls card. In the garage bay: 1–8 fit or remove parts, P paint, L new plates, 0 repair.
+
+**Frame time** at 1920×1080, Direct3D 12, on 18 Dec 2026, same PC. Each run is 30 s after a 5 s warm-up.
+- Track: the escape car drives the lap on the west side of the yard by autopilot (17 m/s on the straights, 11 m/s in the corners) in full rain, seen through the driving camera.
+- Diner and street: rechecked because physics went from 50 to 100 Hz.
+
+| Scene | Preset | GPU | Mean | 1% low | p99 | Worst frame | Target | Result |
+|---|---|---|---|---|---|---|---|---|
+| Track | Normal | RTX 5070 Ti | 580 fps (1.72 ms) | 400 fps | 2.5 ms | 3.3 ms | 60 fps | Pass |
+| Track | Low | Radeon integrated | 94 fps (10.6 ms) | 88 fps | 11.3 ms | 11.6 ms | 30 fps | Pass |
+| Diner | Normal | RTX 5070 Ti | 532 fps (1.88 ms) | 376 fps | 2.7 ms | 16.7 ms | 60 fps | Pass |
+| Diner | Low | Radeon integrated | 64 fps (15.6 ms) | 57 fps | 17.5 ms | 18.6 ms | 30 fps | Pass |
+| Street | Normal | RTX 5070 Ti | 509 fps (1.97 ms) | 342 fps | 2.9 ms | 5.7 ms | 60 fps | Pass |
+| Street | Low | Radeon integrated | 72 fps (14.0 ms) | 66 fps | 15.2 ms | 15.6 ms | 30 fps | Pass |
+
+The 100 Hz physics costs nothing measurable: the integrated-GPU numbers match Milestone 2 and the main thread stays under 1.5 ms. The diner's 1% low on the RTX dropped from 497 to 376 fps, still six times the target; I haven't chased it.
+
+**Stubbed and placeholder**
+- The car is greybox boxes and cylinders. Dents move the boxes' vertices.
+- Inside the car Enzo is hidden and can't be shot; a head and hat stand in for him. Shooting at a driver comes with the chases in Milestones 5–6.
+- There are no AI drivers yet. The autopilot that drives the perf lap and the tests follows a fixed route; it is a starting point for traffic in Milestone 5.
+- One car, no passengers, doors that don't open, no rumble on a gamepad. Gamepad bindings exist but are untried.
+- Sounds are synthesised, like the gunshots.
+- Plates and part prices are `TODO(history)`.
+
+**Known bugs and limits** (the first four were found and fixed on the first run on the PC)
+- **Two controllers per car.** `VehicleDamage` requires a `VehicleController`, so adding it first made Unity add a blank controller that everything found instead of the real one. 14 of the 15 track tests failed. The kit now adds the controller first, and a test checks for one per car.
+- **Crash force.** Unity reports only part of a crash's impulse with the first contact; a 33 mph wall hit read 2,224 of about 23,000 N·s. Damage and crash sounds now use the closing speed times the effective mass. The damage scale was retuned so that crash costs the radiator about 70%, not all of it.
+- **Parked cars slept through shots.** A shot woke the car and the same step put it back to sleep. A parked car now has to be still for half a second before it sleeps.
+- **Headlights too dim to see** (intensity 30, the street scene's value). Raised to 220. The escape car is now grey rather than black, so its lean shows at night; P in the garage paints it black.
+- On Low, away from the floodlights, only the headlights light anything, and the yard corners are very dark.
+- Road spray shows as soft blue blobs behind the wheels in the rain.
+- **Not yet judged by a person:** whether driving is "heavy and floaty but fun". The steering, assist and grip values are in `Sedan.asset`.
+
+**For review**
+- Play `Builds/Windows/LastDelivery.exe` (not committed; rebuild with `BuildTools.BuildWindows`). The track opens first, with Enzo standing by the escape car. F gets in.
+- Things worth trying: the braking lanes dry and wet, and the boards that mark the distance; five hard stops in a row while watching the brake gauge; both skidpads; the cobbles; shooting the target car's tyres, grille and hood; driving into the crash wall; fitting parts in the garage at the south-east end.
+- Screenshots and perf JSON are in the PC's `Logs/` folder: `shot-Vehicle_Track-*.png`, `shot-Combat_Diner-*.png`, `shot-Foundation_Weather-*.png` and `perf-*.json`.
+
 ## Blockers
 
 None.
@@ -209,6 +300,11 @@ None.
   - Two attack tokens: no more than two enemies fire at once, so four gunmen pressure Enzo without making every peek fatal.
   - Layers 10 Characters and 11 Glass. Bullets and sight pass through the diner windows; walking doesn't.
   - The nav mesh is baked at load rather than saved, so editing a builder never leaves a stale nav mesh behind.
+- **Milestone 3 vehicle decisions.**
+  - A custom raycast suspension, as DESIGN.md asks. Physics runs at 100 Hz (was 50) so the springs stay steady at speed.
+  - Layers 12 Vehicles and 13 VehicleParts. The tyre hit spheres on 13 collide with nothing; only bullets look for them.
+  - Enzo rides at the seat instead of being parented to the car, so his colliders don't join the car's rigidbody.
+  - Gear changes are automatic only. A manual mode can come later if wanted.
 - **Deferred to Milestone 4:** GPU Resident Drawer and Adaptive Probe Volumes. They pay off with a full district of static geometry, not a single street.
 - **OpenStreetMap attribution.** OSM data is under the ODbL license, so the game's credits must say "© OpenStreetMap contributors" once map import uses it (Milestone 4).
 
@@ -244,10 +340,11 @@ Things that have to be done by hand in the editor or outside the repo.
    "/c/Program Files/Unity/Hub/Editor/6000.7.0f1/Editor/Unity.exe" -batchmode -quit -projectPath . -executeMethod LastDelivery.EditorTools.ProjectSetup.ConfigureProject -logFile Logs/setup.log
    "/c/Program Files/Unity/Hub/Editor/6000.7.0f1/Editor/Unity.exe" -batchmode -quit -projectPath . -executeMethod LastDelivery.EditorTools.FoundationSceneBuilder.Build -logFile Logs/scene.log
    "/c/Program Files/Unity/Hub/Editor/6000.7.0f1/Editor/Unity.exe" -batchmode -quit -projectPath . -executeMethod LastDelivery.EditorTools.CombatRoomBuilder.Build -logFile Logs/diner.log
+   "/c/Program Files/Unity/Hub/Editor/6000.7.0f1/Editor/Unity.exe" -batchmode -quit -projectPath . -executeMethod LastDelivery.EditorTools.VehicleTrackBuilder.Build -logFile Logs/track.log
    "/c/Program Files/Unity/Hub/Editor/6000.7.0f1/Editor/Unity.exe" -batchmode -projectPath . -runTests -testPlatform EditMode -testResults Logs/editmode-results.xml -logFile Logs/editmode.log
    "/c/Program Files/Unity/Hub/Editor/6000.7.0f1/Editor/Unity.exe" -batchmode -projectPath . -runTests -testPlatform PlayMode -testResults Logs/playmode-results.xml -logFile Logs/playmode.log
    "/c/Program Files/Unity/Hub/Editor/6000.7.0f1/Editor/Unity.exe" -batchmode -quit -projectPath . -executeMethod LastDelivery.EditorTools.BuildTools.BuildWindows -logFile Logs/build.log
    ```
    Run Configure Project before the first editor session on a fresh clone: it switches the input handler, which only takes effect after the editor restarts.
-5. **Perf runs** now open the diner by default. Add `-ld-scene Foundation_Weather` to measure the rain street.
+5. **Perf runs** now open the vehicle track by default. Add `-ld-scene Combat_Diner` or `-ld-scene Foundation_Weather` to measure the others.
 6. **Measure the Normal preset on a mid-range GPU** (roughly RTX 3060 or RX 6600 class) when one is available, using the perf-run command above.

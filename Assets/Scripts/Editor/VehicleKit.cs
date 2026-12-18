@@ -186,8 +186,9 @@ namespace LastDelivery.EditorTools
                 beam.type = LightType.Spot;
                 beam.spotAngle = 50f;
                 beam.innerSpotAngle = 24f;
-                beam.range = 40f;
-                beam.intensity = 30f;
+                beam.range = 60f;
+                // Bright enough to light the road 10-20 m ahead on dark asphalt; 30 lit nothing you could see.
+                beam.intensity = 220f;
                 beam.color = new Color(1f, 0.88f, 0.7f);
                 beam.shadows = headlightShadows && side < 0 ? LightShadows.Soft : LightShadows.None;
                 lamps.Add(beam);
@@ -331,10 +332,12 @@ namespace LastDelivery.EditorTools
             so.FindProperty("plate").stringValue = plate;
             so.ApplyModifiedPropertiesWithoutUndo();
 
+            // The controller goes on first: VehicleDamage requires one, and adding damage first would
+            // have Unity add a blank controller that GetComponent then finds instead of this one.
+            var controller = root.AddComponent<VehicleController>();
             var damage = root.AddComponent<VehicleDamage>();
             damage.Configure(panels.ToArray(), windows.ToArray(), steam, smoke, m.hole);
 
-            var controller = root.AddComponent<VehicleController>();
             controller.Configure(definition, wheelSet, seat, driverDoor, passengerDoor, proxy, lamps.ToArray(), tailLamps.ToArray());
             root.AddComponent<VehicleAudio>();
             root.AddComponent<VehicleEffects>().Configure(tyreSmoke, spray);

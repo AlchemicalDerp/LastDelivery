@@ -13,7 +13,7 @@ namespace LastDelivery.EditorTools
     public static class VehicleData
     {
         /// <summary>Bump when the defaults below change and existing assets should take them.</summary>
-        public const int Version = 1;
+        public const int Version = 2;
 
         public const string Folder = "Assets/Data/Vehicles";
         public const string SedanPath = Folder + "/Sedan.asset";
