@@ -53,7 +53,12 @@ namespace LastDelivery.Tests
                 var bones = model.GetComponentsInChildren<Transform>().GroupBy(t => t.name.Substring(t.name.LastIndexOf(':') + 1))
                     .ToDictionary(g => g.Key, g => g.First());
                 float top = bones["HeadTop_End"].position.y;
-                Assert.That(top, Is.InRange(1.7f, 1.9f), "Top of the head.");
+                string dump = string.Join("; ", new[] { "Hips", "Head", "HeadTop_End", "LeftFoot", "LeftToeBase", "LeftArm", "LeftHand" }
+                    .Where(bones.ContainsKey).Select(n => $"{n} {bones[n].position:F3}"));
+                Assert.That(top, Is.InRange(1.7f, 1.9f), "Top of the head. " + dump);
+                // Unity builds the avatar from the default pose, so it has to be the T-pose.
+                Assert.That(Mathf.Abs(bones["LeftHand"].position.y - bones["LeftArm"].position.y), Is.LessThan(0.1f),
+                    "Arms level in the default pose (a T-pose). " + dump);
                 Assert.That(bones["LeftFoot"].position.y, Is.LessThan(0.2f), "Feet on the ground.");
                 Assert.That(bones["LeftToeBase"].position.z, Is.GreaterThan(bones["LeftFoot"].position.z), "Toes point along +Z.");
                 Assert.That(bones["LeftFoot"].position.x, Is.LessThan(0f), "His left foot is on his left (-X).");

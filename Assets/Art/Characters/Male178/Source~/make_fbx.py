@@ -148,6 +148,17 @@ for key in bpy.data.shape_keys:
 use(None)
 for pb in pbs:
     pb.location = (0, 0, 0); pb.rotation_quaternion = (1, 0, 0, 0); pb.scale = (1, 1, 1)
+# Unity takes a model's default pose from its first take (the file names no current take), and builds
+# the humanoid avatar from that pose. "BindPose" sorts first and holds the rest T-pose.
+bind = bpy.data.actions.new("BindPose")
+use(bind)
+for frame in (0.0, 1.0):
+    for n in order:
+        if n == "Hips":
+            pbs[n].keyframe_insert("location", frame=frame, group=n)
+        pbs[n].keyframe_insert("rotation_quaternion", frame=frame, group=n)
+bind.use_fake_user = True
+assert sorted(a.name for a in bpy.data.actions)[0] == "BindPose"
 use(bpy.data.actions["Pose_Standing"])
 scene.frame_set(0)
 bpy.ops.export_scene.fbx(filepath=OUT, use_selection=False, object_types={"ARMATURE", "MESH"},

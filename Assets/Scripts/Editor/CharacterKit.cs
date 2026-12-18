@@ -220,7 +220,7 @@ namespace LastDelivery.EditorTools
             root.SetParent(parent, false);
             root.gameObject.layer = layer;
             float muzzleZ;
-            Vector3 grip, support = Vector3.zero;
+            Vector3 gripAt, supportAt;
             bool twoHanded = weapon.fireMode == FireMode.FullAuto;
             if (twoHanded)
             {
@@ -234,8 +234,8 @@ namespace LastDelivery.EditorTools
                 var drum = Primitive(PrimitiveType.Cylinder, "Drum", root, new Vector3(0f, -0.07f, 0.14f), new Vector3(0.14f, 0.025f, 0.14f), m.gunMetal, layer, collider: false, isStatic: false);
                 drum.transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
                 muzzleZ = 0.55f;
-                grip = new Vector3(0f, -0.11f, -0.04f);
-                support = new Vector3(-0.01f, -0.12f, 0.25f);
+                gripAt = new Vector3(0f, -0.11f, -0.04f);
+                supportAt = new Vector3(-0.01f, -0.12f, 0.25f);
             }
             else
             {
@@ -246,18 +246,18 @@ namespace LastDelivery.EditorTools
                 var grip = Box("Grip", root, new Vector3(0f, -0.055f, -0.025f), new Vector3(0.028f, 0.08f, 0.035f), m.gunWood, layer, collider: false, isStatic: false);
                 grip.transform.localRotation = Quaternion.Euler(-15f, 0f, 0f);
                 muzzleZ = 0.13f;
-                grip = new Vector3(0f, -0.085f, -0.085f);
-                support = new Vector3(-0.03f, -0.1f, -0.06f); // cupping the right hand when aimed
+                gripAt = new Vector3(0f, -0.085f, -0.085f);
+                supportAt = new Vector3(-0.03f, -0.1f, -0.06f); // cupping the right hand when aimed
             }
             var muzzle = new GameObject("Muzzle").transform;
             muzzle.SetParent(root, false);
             muzzle.localPosition = new Vector3(0f, 0.012f, muzzleZ);
             var gripPoint = new GameObject("Grip Point").transform;
             gripPoint.SetParent(root, false);
-            gripPoint.localPosition = grip;
+            gripPoint.localPosition = gripAt;
             var supportPoint = new GameObject("Support Point").transform;
             supportPoint.SetParent(root, false);
-            supportPoint.localPosition = support;
+            supportPoint.localPosition = supportAt;
             root.gameObject.SetActive(false);
             return new WeaponView.Model
             {
