@@ -343,7 +343,8 @@ namespace LastDelivery.Tests
             enzo.Scripted = new EnzoController.ScriptedInput { move = Vector2.up };
             yield return new WaitForSeconds(0.6f);
             float lowest = float.MaxValue, highest = float.MinValue;
-            for (int i = 0; i < 40; i++)
+            // A whole stride or more, whatever the frame rate.
+            for (float end = Time.time + 1f; Time.time < end;)
             {
                 float local = enzo.transform.InverseTransformPoint(foot.position).z;
                 lowest = Mathf.Min(lowest, local);
@@ -362,8 +363,7 @@ namespace LastDelivery.Tests
             var gunman = EnemyBrain.All.First(e => e.name.Contains("booth, 1"));
             var body = gunman.GetComponentInChildren<HumanoidBody>();
             var view = gunman.GetComponentInChildren<WeaponView>();
-            for (int i = 0; i < 30; i++)
-                yield return null;
+            yield return new WaitForSeconds(0.6f); // the hands blend onto the gun over a sixth of a second
             Assert.That(view.Grip, Is.Not.Null);
             Assert.That(body.RightHandWeight, Is.EqualTo(1f));
             float gap = Vector3.Distance(body.Animator.GetBoneTransform(HumanBodyBones.RightHand).position, view.Grip.position);
