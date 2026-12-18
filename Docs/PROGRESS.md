@@ -348,11 +348,11 @@ The owner liked the model and asked for two changes: use five Mixamo animations 
   |---|---|---|---|
   | Standing still | `Idle` | `Pose_Standing` | — |
   | Crouched still | `Crouch_Idle` | `Pose_Crouch` | — |
-  | Walk | `Walking` | `WalkCycle` | 1.73 m/s (0.85) |
-  | Walk backwards | `Walking_Backwards`, on a new `Back` parameter | the walk played in reverse | 1.06 m/s |
-  | Crouched walk | `Crouched_Walking` | `CrouchWalk` | 1.23 m/s (0.85) |
-  | Moving while hiding low | `Crouched_Walking_1` | `CrouchWalk` | 0.90 m/s (0.85) |
-  | Run | `Running` | `RunCycle` | 4.12 m/s (3.0) |
+  | Walk | `Walking` | `WalkCycle` | 1.71 m/s (0.85) |
+  | Walk backwards | `Walking_Backwards`, on a new `Back` parameter | the walk played in reverse | 1.04 m/s |
+  | Crouched walk | `Crouched_Walking` | `CrouchWalk` | 1.19 m/s (0.85) |
+  | Moving while hiding low | `Crouched_Walking_1` | `CrouchWalk` | 0.87 m/s (0.85) |
+  | Run | `Running` | `RunCycle` | 4.05 m/s (3.0) |
 
   Native speeds are Unity's measure of each clip's travel on our model (the fallbacks, measured in the files, are used only if Unity reports none). `HumanoidBody` keeps them per character so Pace matches each clip's stride.
 - `Idle_To_Running` is a one-off start, not a loop, so it is imported but not used. `Running` (added after the first round) replaces the stiff generated run, and `Idle` and `Crouch_Idle` replace the still poses. The cover pose stays our own, because it keeps the head under the diner's counter. A **Sitting** clip would let the booth gunmen sit.
@@ -370,7 +370,8 @@ The owner liked the model and asked for two changes: use five Mixamo animations 
 - On our model: the walk keeps the head at 1.68–1.74 m with a 0.86 m foot swing; the crouched walks keep it at 1.26–1.38 m.
 - Enzo backing away while aiming: Back 1.0, the backwards clip playing forwards at 1.5×, foot swing 0.78 m, hips 0.06 m off centre. Running: hips 0.01 m off centre.
 - Unchanged: wrist on the grip 0.000 m, head hiding low 0.943 m.
-- With `Running` added (same totals, all passing): it runs at 4.12 m/s with the head at 1.58–1.67 m (a forward lean) and a 0.97 m foot swing; Enzo running keeps his hips 0.07 m off centre.
+- With `Running` added (same totals, all passing): it runs at 4.05 m/s with the head at 1.56–1.66 m (a forward lean) and a 0.97 m foot swing; Enzo running keeps his hips 0.07 m off centre.
+- With `Idle` and `Crouch_Idle` added (same totals, all passing): standing, the head stays at 1.74 m with the feet planted; the crouch idle holds it at 0.83 m, lower than the 0.94 m cover pose. Posing every file's feet the same way moved the measured speeds by 1–3%.
 - **Found on the PC runs:** Mixamo's animation-only files have no T-pose, so their avatars came from a walking frame (fixed by `MixamoRig`); and their crouched and backwards walks turn the body off the line of travel, which the first import settings squared up wrongly (fixed by keeping the file's facing).
 - Frame time not re-measured: the clips replace others one for one, so the animation cost shouldn't change.
 
