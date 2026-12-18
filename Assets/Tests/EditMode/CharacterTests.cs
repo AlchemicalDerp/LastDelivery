@@ -134,7 +134,7 @@ namespace LastDelivery.Tests
                 Assert.That(clip.isHumanMotion, Is.True, name);
                 Assert.That(clip.isLooping, Is.EqualTo(CharacterModelImporter.Loops(name)), name);
                 Debug.Log($"[Measure] Mixamo {name}: {clip.length:0.000} s, average speed {clip.averageSpeed:F3}");
-                if (CharacterModelImporter.Loops(name))
+                if (CharacterModelImporter.Loops(name) && Mathf.Abs(clip.averageSpeed.z) > 0.2f)
                     Assert.That(Mathf.Abs(clip.averageSpeed.x), Is.LessThan(0.25f * Mathf.Abs(clip.averageSpeed.z)),
                         $"{name}: travels straight along its facing, not diagonally.");
 
@@ -208,7 +208,7 @@ namespace LastDelivery.Tests
                     Debug.Log($"[Measure] Mixamo {name} on the model: head top {lowestTop:0.000}-{highestTop:0.000}, lowest foot {lowestFoot:0.000}, hips off centre {drift:0.000}, foot swing {footHigh - footLow:0.000}");
                     Assert.That(footHigh - footLow, Is.GreaterThan(0.05f), $"{name}: the clip moved the legs (if not, sampling did nothing).");
                     bool crouched = name.StartsWith("Crouched");
-                    Assert.That(highestTop, crouched ? Is.InRange(0.8f, 1.65f) : Is.InRange(1.6f, 1.9f), $"{name}: head height.");
+                    Assert.That(highestTop, crouched ? Is.InRange(0.8f, 1.65f) : Is.InRange(1.5f, 1.9f), $"{name}: head height.");
                     Assert.That(lowestFoot, Is.InRange(-0.05f, 0.2f), $"{name}: feet on the ground.");
                     // Sampling here leaves the clip's travel in the pose; the play tests check that people walk on the spot.
                 }

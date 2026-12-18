@@ -350,10 +350,10 @@ The owner liked the model and asked for two changes: use five Mixamo animations 
   | Walk backwards | `Walking_Backwards`, on a new `Back` parameter | the walk played in reverse | 1.06 m/s |
   | Crouched walk | `Crouched_Walking` | `CrouchWalk` | 1.23 m/s (0.85) |
   | Moving while hiding low | `Crouched_Walking_1` | `CrouchWalk` | 0.90 m/s (0.85) |
-  | Run | none yet | `RunCycle` | 3.0 m/s |
+  | Run | `Running` | `RunCycle` | measured on import (3.0) |
 
   Native speeds are Unity's measure of each clip's travel on our model (the fallbacks, measured in the files, are used only if Unity reports none). `HumanoidBody` keeps them per character so Pace matches each clip's stride.
-- `Idle_To_Running` is a one-off start, not a loop, so it is imported but not used. A Mixamo **Running** loop would replace the stiff generated run; an **Idle** and a **Crouch Idle** would replace the still poses, and a **Sitting** clip would let the booth gunmen sit.
+- `Idle_To_Running` is a one-off start, not a loop, so it is imported but not used. `Running` (added after the first round) replaces the stiff generated run. An **Idle** and a **Crouch Idle** would replace the still poses, and a **Sitting** clip would let the booth gunmen sit.
 - After adding or removing Mixamo files, run Configure Project and the three scene builders again: the controller and the scenes record which clips are in use. The committed controller and scenes use the Mixamo clips, so a fresh clone without the files must run those steps too, or people stand in the T-pose.
 
 **Crouched ragdolls launching**
@@ -409,6 +409,7 @@ None.
 | `Walking_Backwards.fbx` | Mixamo, "Walking Backwards", without skin, 60 fps | downloaded Dec 2026 | walking backwards |
 | `Crouched_Walking.fbx` | Mixamo, "Crouched Walking", without skin, 60 fps | downloaded Dec 2026 | crouched walk |
 | `Crouched_Walking_1.fbx` | Mixamo, a lower "Crouched Walking", without skin, 60 fps | downloaded Dec 2026 | moving while hiding low |
+| `Running.fbx` | Mixamo, "Running", without skin, 60 fps | downloaded Dec 2026 | run |
 | `Idle_To_Running.fbx` | Mixamo, "Idle To Running", without skin, 60 fps | downloaded Dec 2026 | imported, not used yet |
 
 Without these files the animator falls back to the clips generated with the model, and the Mixamo tests are skipped.
@@ -448,4 +449,4 @@ Things that have to be done by hand in the editor or outside the repo.
    To rebuild the character FBX from its source (Blender 4.2+, or Python with the `bpy` module), run `python make_fbx.py -- ../Male178.fbx` in `Assets/Art/Characters/Male178/Source~/`.
 5. **Perf runs** now open the vehicle track by default. Add `-ld-scene Combat_Diner` or `-ld-scene Foundation_Weather` to measure the others.
 6. **Measure the Normal preset on a mid-range GPU** (roughly RTX 3060 or RX 6600 class) when one is available, using the perf-run command above.
-7. **Mixamo animations** (each copy of the project needs this once; the files aren't in git): copy `Walking.fbx`, `Walking_Backwards.fbx`, `Crouched_Walking.fbx`, `Crouched_Walking_1.fbx` and `Idle_To_Running.fbx` into `Assets/ThirdParty/Mixamo/`, then run Configure Project and the three scene builders (step 4). New downloads: FBX for Unity, without skin, 60 fps, not in place.
+7. **Mixamo animations** (each copy of the project needs this once; the files aren't in git): copy `Walking.fbx`, `Walking_Backwards.fbx`, `Crouched_Walking.fbx`, `Crouched_Walking_1.fbx`, `Running.fbx` and `Idle_To_Running.fbx` into `Assets/ThirdParty/Mixamo/`, then run Configure Project and the three scene builders (step 4). New downloads: FBX for Unity, without skin, 60 fps, not in place.

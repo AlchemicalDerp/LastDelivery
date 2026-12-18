@@ -33,13 +33,14 @@ namespace LastDelivery.EditorTools
         /// <summary>Mixamo files the controller uses when present, each standing in for a generated clip.</summary>
         public static readonly string[] MixamoClips =
         {
-            "Walking", "Walking_Backwards", "Crouched_Walking", "Crouched_Walking_1", "Idle_To_Running",
+            "Walking", "Walking_Backwards", "Crouched_Walking", "Crouched_Walking_1", "Running", "Idle_To_Running",
         };
 
         /// <summary>Ground speeds of the Mixamo clips, measured from their root travel, for when Unity reports none.</summary>
         static readonly Dictionary<string, float> MixamoSpeeds = new Dictionary<string, float>
         {
             { "Walking", 1.83f }, { "Walking_Backwards", 1.10f }, { "Crouched_Walking", 1.42f }, { "Crouched_Walking_1", 0.94f },
+            { "Running", 3.5f },
         };
 
         /// <summary>The clips the controller plays, and the ground speeds they were made at.</summary>
@@ -63,9 +64,10 @@ namespace LastDelivery.EditorTools
             var generated = HumanoidBody.Gait.Generated;
             var pick = new Selection
             {
-                idle = clips["Pose_Standing"], run = clips["RunCycle"], crouch = clips["Pose_Crouch"], cover = clips["Pose_Cover"],
+                idle = clips["Pose_Standing"], crouch = clips["Pose_Crouch"], cover = clips["Pose_Cover"],
                 gait = generated,
             };
+            pick.run = Either("Running", clips["RunCycle"], generated.run, out pick.gait.run);
             pick.walk = Either("Walking", clips["WalkCycle"], generated.walk, out pick.gait.walk);
             pick.crouchWalk = Either("Crouched_Walking", clips["CrouchWalk"], generated.crouchWalk, out pick.gait.crouchWalk);
             pick.lowWalk = Either("Crouched_Walking_1", clips["CrouchWalk"], generated.lowWalk, out pick.gait.lowWalk);
@@ -112,7 +114,7 @@ namespace LastDelivery.EditorTools
             }
             MixamoRig.EnsureAll();
             var pick = Choose();
-            Debug.Log($"[Characters] Animator clips: walk {pick.walk.name} ({pick.gait.walk:F2} m/s), crouch walk {pick.crouchWalk.name} " +
+            Debug.Log($"[Characters] Animator clips: walk {pick.walk.name} ({pick.gait.walk:F2} m/s), run {pick.run.name} ({pick.gait.run:F2}), crouch walk {pick.crouchWalk.name} " +
                 $"({pick.gait.crouchWalk:F2}), low walk {pick.lowWalk.name} ({pick.gait.lowWalk:F2}), " +
                 $"backwards {(pick.back != null ? $"{pick.back.name} ({pick.gait.back:F2})" : "walk reversed")}.");
 
