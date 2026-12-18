@@ -32,6 +32,8 @@ namespace LastDelivery.Combat
         public const int VehiclesLayer = 12;
         /// <summary>Hit boxes on cars (tyres) that bullets find but nothing collides with.</summary>
         public const int VehiclePartsLayer = 13;
+        /// <summary>Dead bodies. Not in any mask: bullets and sight pass through the fallen.</summary>
+        public const int RagdollLayer = 14;
 
         /// <summary>What a bullet can hit.</summary>
         public static int ShotMask => (1 << DefaultLayer) | (1 << PlayerLayer) | (1 << EnvironmentLayer) | (1 << CharactersLayer) | (1 << VehiclesLayer) | (1 << VehiclePartsLayer);

@@ -1,4 +1,5 @@
 using LastDelivery.CameraRig;
+using LastDelivery.Characters;
 using LastDelivery.Combat;
 using LastDelivery.NPC;
 using UnityEngine;
@@ -38,7 +39,7 @@ namespace LastDelivery.Player
     /// this frame's input from here.
     /// </summary>
     [RequireComponent(typeof(CharacterController))]
-    public sealed class EnzoController : MonoBehaviour
+    public sealed class EnzoController : MonoBehaviour, IBodyPose
     {
         [SerializeField] InputActionAsset inputActions;
         [SerializeField] OnFootConfig config;
@@ -130,6 +131,14 @@ namespace LastDelivery.Player
 
         /// <summary>True when firing without aiming is blind fire over or around cover.</summary>
         public bool CanBlindFire => InCover && !IsAiming && (coverSpot.isLow || edgeSide != 0);
+
+        float IBodyPose.Crouch => HumanoidBody.CrouchFromHeight(currentHeight / standHeight);
+        bool IBodyPose.Aiming => IsAiming;
+        // The head follows the view: where the camera looks, ten metres out.
+        Vector3? IBodyPose.LookTarget => cameraTarget != null && State != EnzoState.Dead
+            ? cameraTarget.position + lookAngles.Rotation * Vector3.forward * 10f
+            : (Vector3?)null;
+        bool IBodyPose.IsDead => State == EnzoState.Dead;
 
         float Radius => controller.radius;
         static int CoverMask => (1 << Gunfire.DefaultLayer) | (1 << Gunfire.EnvironmentLayer) | (1 << Gunfire.VehiclesLayer);

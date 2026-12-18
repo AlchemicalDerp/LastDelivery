@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using LastDelivery.Characters;
 using LastDelivery.Combat;
 using LastDelivery.NPC;
 using LastDelivery.Player;
@@ -39,7 +40,7 @@ namespace LastDelivery.AI
     /// punched, shoved, grabbed and pinned like anyone else.
     /// </summary>
     [RequireComponent(typeof(NavMeshAgent), typeof(Damageable))]
-    public sealed class EnemyBrain : MonoBehaviour, IMeleeTarget
+    public sealed class EnemyBrain : MonoBehaviour, IMeleeTarget, IBodyPose
     {
         [SerializeField] EnemyArchetype archetype;
         [Tooltip("Pivot at the feet holding the whole body; tipped over on death.")]
@@ -108,6 +109,12 @@ namespace LastDelivery.AI
 
         public Transform Root => transform;
         public bool CanBeGrabbed => State == EnemyState.Staggered && holder == null;
+
+        float IBodyPose.Crouch => HumanoidBody.CrouchFromHeight(posture);
+        bool IBodyPose.Aiming => aimingVisible;
+        Vector3? IBodyPose.LookTarget => aimingVisible ? clearShotPoint
+            : IsAware && TargetAlive ? TargetPoint(0.9f) : (Vector3?)null;
+        bool IBodyPose.IsDead => IsDead;
         public bool WantsToBreakFree
         {
             get

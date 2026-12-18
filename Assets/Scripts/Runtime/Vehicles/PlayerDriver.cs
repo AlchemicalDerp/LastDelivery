@@ -26,6 +26,7 @@ namespace LastDelivery.Vehicles
         CharacterController characterController;
         Renderer[] renderers;
         Collider[] colliders;
+        bool[] colliderWasOn;
         InputAction enter, throttle, brake, steer, handbrake, horn, exit;
         float steerValue;
         float enteredAt = -10f;
@@ -159,9 +160,19 @@ namespace LastDelivery.Vehicles
             foreach (var r in renderers)
                 if (r != null)
                     r.enabled = present;
-            foreach (var c in colliders)
+            // Put back what was on before: Enzo's ragdoll colliders stay off until he dies.
+            if (!present)
+            {
+                colliderWasOn = new bool[colliders.Length];
+                for (int i = 0; i < colliders.Length; i++)
+                    colliderWasOn[i] = colliders[i] != null && colliders[i].enabled;
+            }
+            for (int i = 0; i < colliders.Length; i++)
+            {
+                var c = colliders[i];
                 if (c != null && c != characterController)
-                    c.enabled = present;
+                    c.enabled = present ? colliderWasOn == null || colliderWasOn[i] : false;
+            }
         }
 
         // ------------------------------------------------------------------ Driving

@@ -14,6 +14,12 @@ namespace LastDelivery.Combat
             public WeaponDefinition weapon;
             public GameObject root;
             public Transform muzzle;
+            [Tooltip("Where the shooting hand's wrist goes.")]
+            public Transform grip;
+            [Tooltip("Where the other hand's wrist goes, if anywhere.")]
+            public Transform support;
+            [Tooltip("Held in both hands even when not aiming.")]
+            public bool twoHanded;
         }
 
         [SerializeField] Model[] models = new Model[0];
@@ -26,6 +32,11 @@ namespace LastDelivery.Combat
         public Transform Muzzle => current.muzzle != null ? current.muzzle : transform;
         /// <summary>The model shown now (copied for dropped pickups), or null when holstered.</summary>
         public GameObject CurrentModel => current.root;
+        /// <summary>Wrist point for the shooting hand on the gun shown now, or null when holstered.</summary>
+        public Transform Grip => current.root != null ? current.grip : null;
+        /// <summary>Wrist point for the other hand, or null.</summary>
+        public Transform Support => current.root != null ? current.support : null;
+        public bool TwoHanded => current.root != null && current.twoHanded;
 
         public void Configure(Model[] weaponModels, Light flash, AudioSource source)
         {

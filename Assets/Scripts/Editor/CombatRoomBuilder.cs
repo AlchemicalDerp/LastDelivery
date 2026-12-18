@@ -476,16 +476,25 @@ namespace LastDelivery.EditorTools
             var owner = new GameObject("Owner (civilian)") { layer = layer };
             owner.transform.SetParent(world, false);
             owner.transform.SetPositionAndRotation(new Vector3(-1.6f, 0f, 3.2f), Quaternion.Euler(0f, 180f, 0f));
-            var body = Primitive(PrimitiveType.Capsule, "Body", owner.transform, new Vector3(0f, 0.85f, 0f), new Vector3(0.62f, 0.85f, 0.62f), p.ownerApron, layer, collider: true, isStatic: false);
-            var head = Primitive(PrimitiveType.Sphere, "Head", owner.transform, new Vector3(0f, 1.62f, 0f), Vector3.one * 0.26f, people.skin, layer, collider: true, isStatic: false);
             var damageable = owner.AddComponent<Damageable>();
             var so = new SerializedObject(damageable);
             so.FindProperty("faction").enumValueIndex = (int)Faction.Civilian;
             so.ApplyModifiedPropertiesWithoutUndo();
-            body.AddComponent<Hitbox>().Set(damageable, HitZone.Body);
-            head.AddComponent<Hitbox>().Set(damageable, HitZone.Head);
             var civilian = owner.AddComponent<Civilian>();
-            SetField(civilian, "body", body.transform);
+            if (HumanoidKit.Available(out GameObject model, out RuntimeAnimatorController animator))
+            {
+                var outfit = people.Outfit(p.ownerApron);
+                outfit.hat = null; // works bareheaded
+                HumanoidKit.Build(owner.transform, model, animator, outfit, layer, damageable, null, liveParts: true);
+            }
+            else
+            {
+                var body = Primitive(PrimitiveType.Capsule, "Body", owner.transform, new Vector3(0f, 0.85f, 0f), new Vector3(0.62f, 0.85f, 0.62f), p.ownerApron, layer, collider: true, isStatic: false);
+                var head = Primitive(PrimitiveType.Sphere, "Head", owner.transform, new Vector3(0f, 1.62f, 0f), Vector3.one * 0.26f, people.skin, layer, collider: true, isStatic: false);
+                body.AddComponent<Hitbox>().Set(damageable, HitZone.Body);
+                head.AddComponent<Hitbox>().Set(damageable, HitZone.Head);
+                SetField(civilian, "body", body.transform);
+            }
             var intimidatable = owner.AddComponent<Intimidatable>();
             var anchor = new GameObject("Meter Anchor").transform;
             anchor.SetParent(owner.transform, false);

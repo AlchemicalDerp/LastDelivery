@@ -35,6 +35,9 @@ namespace LastDelivery.EditorTools
         public const int VehiclesLayer = 12;
         /// <summary>Tyre hit boxes: shot at, never collided with.</summary>
         public const int VehiclePartsLayer = 13;
+        /// <summary>Dead bodies: fall on the floor, furniture, cars and each other; never block people or bullets.</summary>
+        public const int RagdollLayer = 14;
+        public const long RagdollCollides = (1L << 0) | (1L << EnvironmentLayer) | (1L << VehiclesLayer) | (1L << RagdollLayer);
         /// <summary>100 Hz physics: the car's springs, bump stops and tyres want small steps.</summary>
         public const float FixedTimestep = 0.01f;
         /// <summary>Nav mesh agent radius: people squeeze between diner booths and counters.</summary>
@@ -57,6 +60,7 @@ namespace LastDelivery.EditorTools
                 EditorUtility.SetDirty(onFoot);
             CombatData.EnsureAssets();
             VehicleData.EnsureAssets();
+            HumanoidAnimator.Ensure();
             ConfigureNavigation();
             ConfigureTime();
 
@@ -95,6 +99,7 @@ namespace LastDelivery.EditorTools
             layers.GetArrayElementAtIndex(GlassLayer).stringValue = "Glass";
             layers.GetArrayElementAtIndex(VehiclesLayer).stringValue = "Vehicles";
             layers.GetArrayElementAtIndex(VehiclePartsLayer).stringValue = "VehicleParts";
+            layers.GetArrayElementAtIndex(RagdollLayer).stringValue = "Ragdoll";
             tags.ApplyModifiedPropertiesWithoutUndo();
 
             // VehicleParts collides with nothing: raycasts still find it, the physics engine doesn't.
@@ -106,6 +111,12 @@ namespace LastDelivery.EditorTools
                 {
                     var row = matrix.GetArrayElementAtIndex(i);
                     long bits = i == VehiclePartsLayer ? 0L : row.longValue & ~(1L << VehiclePartsLayer);
+                    if (i == RagdollLayer)
+                        bits = RagdollCollides;
+                    else if (((RagdollCollides >> i) & 1L) != 0L)
+                        bits |= 1L << RagdollLayer;
+                    else
+                        bits &= ~(1L << RagdollLayer);
                     row.longValue = bits & 0xFFFFFFFFL;
                 }
                 dynamics.ApplyModifiedPropertiesWithoutUndo();
@@ -115,7 +126,10 @@ namespace LastDelivery.EditorTools
                 Debug.LogWarning("[Setup] DynamicsManager layout changed; set the VehicleParts collisions by hand.");
             }
             for (int i = 0; i < 32; i++)
+            {
                 Physics.IgnoreLayerCollision(VehiclePartsLayer, i, true);
+                Physics.IgnoreLayerCollision(RagdollLayer, i, ((RagdollCollides >> i) & 1L) == 0L);
+            }
         }
 
         static void ConfigureTime()

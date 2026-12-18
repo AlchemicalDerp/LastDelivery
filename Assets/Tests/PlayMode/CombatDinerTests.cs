@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Linq;
 using LastDelivery.AI;
+using LastDelivery.Characters;
 using LastDelivery.Combat;
 using LastDelivery.Game;
 using LastDelivery.NPC;
@@ -303,6 +304,147 @@ namespace LastDelivery.Tests
             yield return null;
             Assert.That(director.Phase, Is.EqualTo(RoomPhase.Won));
         }
+
+        // ---------------------------------------------------------------- Bodies
+
+        [UnityTest]
+        public IEnumerator EveryoneWearsTheRiggedModel()
+        {
+            yield return null;
+            var people = new Component[] { enzo }.Concat(EnemyBrain.All).Concat(Object.FindObjectsByType<Civilian>()).ToArray();
+            Assert.That(people.Length, Is.GreaterThanOrEqualTo(4));
+            foreach (var person in people)
+            {
+                var body = person.GetComponentInChildren<HumanoidBody>(true);
+                Assert.That(body, Is.Not.Null, person.name);
+                Assert.That(body.Animator.isHuman, Is.True, person.name);
+                Assert.That(body.Animator.runtimeAnimatorController, Is.Not.Null, person.name);
+                Assert.That(body.Bodies.Count, Is.EqualTo(11), $"{person.name}: pelvis, chest, head and eight limb pieces.");
+                Assert.That(person.GetComponentsInChildren<Transform>(true).Any(t => t.name == "Body" && t.GetComponent<MeshFilter>() != null),
+                    Is.False, $"{person.name} has no capsule body left.");
+            }
+            foreach (var enemy in EnemyBrain.All)
+            {
+                var head = enemy.GetComponentsInChildren<Hitbox>().Single(h => h.Zone == HitZone.Head);
+                var animator = enemy.GetComponentInChildren<HumanoidBody>().Animator;
+                Assert.That(head.transform.IsChildOf(animator.GetBoneTransform(HumanBodyBones.Head)), Is.True,
+                    $"{enemy.name}'s head hit box rides on the head bone.");
+                Assert.That(enemy.GetComponentsInChildren<Hitbox>().Count(h => h.Zone == HitZone.Limb), Is.EqualTo(8));
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator WalkingDrivesTheLegs()
+        {
+            RemoveEnemies();
+            var body = enzo.GetComponentInChildren<HumanoidBody>();
+            var foot = body.Animator.GetBoneTransform(HumanBodyBones.LeftFoot);
+            enzo.Teleport(new Vector3(3.2f, 0.05f, -7.6f), 0f);
+            enzo.Scripted = new EnzoController.ScriptedInput { move = Vector2.up };
+            yield return new WaitForSeconds(0.6f);
+            float lowest = float.MaxValue, highest = float.MinValue;
+            for (int i = 0; i < 40; i++)
+            {
+                float local = enzo.transform.InverseTransformPoint(foot.position).z;
+                lowest = Mathf.Min(lowest, local);
+                highest = Mathf.Max(highest, local);
+                yield return null;
+            }
+            Assert.That(body.Speed, Is.GreaterThan(2.5f), "Enzo is running.");
+            Assert.That(body.Animator.GetFloat(HumanoidBody.SpeedId), Is.EqualTo(body.Speed).Within(0.01f));
+            Assert.That(highest - lowest, Is.GreaterThan(0.3f), "The left foot swings forward and back.");
+        }
+
+        [UnityTest]
+        public IEnumerator TheGunmansHandIsOnHisGun()
+        {
+            director.enabled = false;
+            var gunman = EnemyBrain.All.First(e => e.name.Contains("booth, 1"));
+            var body = gunman.GetComponentInChildren<HumanoidBody>();
+            var view = gunman.GetComponentInChildren<WeaponView>();
+            for (int i = 0; i < 30; i++)
+                yield return null;
+            Assert.That(view.Grip, Is.Not.Null);
+            Assert.That(body.RightHandWeight, Is.EqualTo(1f));
+            float gap = Vector3.Distance(body.Animator.GetBoneTransform(HumanBodyBones.RightHand).position, view.Grip.position);
+            Report("Right wrist to grip (m)", gap);
+            Assert.That(gap, Is.LessThan(0.08f), "IK puts the wrist on the grip.");
+        }
+
+        [UnityTest]
+        public IEnumerator HidingLowKeepsTheHeadBelowTheCounter()
+        {
+            director.enabled = false;
+            var gunman = EnemyBrain.All.First(e => e.name.Contains("booth, 1"));
+            var body = gunman.GetComponentInChildren<HumanoidBody>();
+            var head = gunman.GetComponentsInChildren<Hitbox>().Single(h => h.Zone == HitZone.Head).GetComponent<Collider>();
+            // Hold the man fully crouched, as cover does, and see where his head ends up.
+            gunman.enabled = false;
+            body.Animator.SetFloat(HumanoidBody.CrouchId, 1f);
+            for (int i = 0; i < 90; i++)
+            {
+                body.Animator.SetFloat(HumanoidBody.CrouchId, 1f);
+                body.Animator.SetFloat(HumanoidBody.SpeedId, 0f);
+                yield return null;
+            }
+            body.enabled = false;
+            body.Animator.SetFloat(HumanoidBody.CrouchId, 1f);
+            for (int i = 0; i < 10; i++)
+                yield return null;
+            float top = head.bounds.max.y - gunman.transform.position.y;
+            Report("Head top hiding low (m)", top);
+            Assert.That(top, Is.LessThan(1.05f), "The diner counter is 1.05 m.");
+        }
+
+        [UnityTest]
+        public IEnumerator TheDeadGoLimpAndStopBlockingBullets()
+        {
+            director.enabled = false;
+            var gunman = EnemyBrain.All.First(e => e.name.Contains("booth, 2"));
+            var body = gunman.GetComponentInChildren<HumanoidBody>();
+            var hips = body.Animator.GetBoneTransform(HumanBodyBones.Hips);
+            var head = body.Animator.GetBoneTransform(HumanBodyBones.Head);
+            float headBefore = head.position.y;
+            gunman.Damageable.ApplyDamage(new DamageInfo
+            {
+                amount = 1000f, point = head.position, direction = -gunman.transform.forward, force = 5f,
+            });
+            yield return null;
+            yield return null;
+            Assert.That(body.IsLimp, Is.True);
+            Assert.That(body.Animator.enabled, Is.False);
+            Assert.That(body.Bodies.All(b => !b.isKinematic), Is.True);
+            Assert.That(body.Parts.All(c => c.enabled && c.gameObject.layer == HumanoidBody.RagdollLayer), Is.True);
+            yield return new WaitForSeconds(2.5f);
+            Report("Dead man's head (m) before, after", headBefore, head.position.y);
+            Assert.That(head.position.y, Is.LessThan(headBefore - 0.3f), "He falls.");
+            Assert.That(hips.position.y, Is.LessThan(0.8f));
+            foreach (var part in body.Parts)
+            {
+                Vector3 from = part.bounds.center + Vector3.up * 2f;
+                bool blocked = Gunfire.Raycast(from, Vector3.down, 2.2f, Gunfire.ShotMask, null, out RaycastHit hit) &&
+                               hit.collider.transform.IsChildOf(gunman.transform);
+                Assert.That(blocked, Is.False, $"{part.name} doesn't stop a bullet.");
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator EnzosRagdollWaitsForHisDeath()
+        {
+            var body = enzo.GetComponentInChildren<HumanoidBody>();
+            yield return null;
+            Assert.That(body.Parts.All(c => !c.enabled), Is.True, "His capsule takes the hits while he lives.");
+            Assert.That(body.Bodies.All(b => b.isKinematic), Is.True);
+            director.StartFight();
+            enzo.Damageable.ApplyDamage(new DamageInfo { amount = 1000f, point = enzo.transform.position + Vector3.up * 1.4f, direction = Vector3.forward, force = 5f });
+            yield return null;
+            yield return null;
+            Assert.That(body.IsLimp, Is.True);
+            Assert.That(body.Parts.All(c => c.enabled), Is.True);
+        }
+
+        static void Report(string what, params float[] values) =>
+            Debug.Log($"[Measure] {what}: {string.Join(", ", values.Select(v => v.ToString("0.000")))}");
 
         [UnityTest]
         public IEnumerator EnzoDyingLosesTheRoom()

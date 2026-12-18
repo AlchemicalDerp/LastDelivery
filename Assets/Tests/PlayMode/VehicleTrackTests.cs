@@ -1,4 +1,6 @@
 using System.Collections;
+using System.Linq;
+using LastDelivery.Characters;
 using LastDelivery.Combat;
 using LastDelivery.Game;
 using LastDelivery.Player;
@@ -191,6 +193,10 @@ namespace LastDelivery.Tests
             Vector3 offset = driver.transform.position - car.DriverDoor.position;
             offset.y = 0f;
             Assert.That(offset.magnitude, Is.LessThan(0.5f), "Out by the driver's door.");
+            var body = driver.GetComponentInChildren<HumanoidBody>();
+            Assert.That(body, Is.Not.Null);
+            Assert.That(body.Parts.All(c => !c.enabled), Is.True, "Getting out doesn't switch Enzo's ragdoll on.");
+            Assert.That(driver.GetComponentsInChildren<Renderer>().All(r => r.enabled), Is.True, "He's visible again.");
         }
 
         [UnityTest]

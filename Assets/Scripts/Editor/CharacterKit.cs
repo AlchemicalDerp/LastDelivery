@@ -1,5 +1,6 @@
 using LastDelivery.AI;
 using LastDelivery.CameraRig;
+using LastDelivery.Characters;
 using LastDelivery.Combat;
 using LastDelivery.Player;
 using Unity.Cinemachine;
@@ -13,14 +14,15 @@ using static LastDelivery.EditorTools.GreyboxKit;
 namespace LastDelivery.EditorTools
 {
     /// <summary>
-    /// Builds greybox people for test scenes: Enzo with his guns and the third-person cameras, gang
-    /// enemies, and the gun models. Placeholders until characters are modelled and animated.
+    /// Builds people for test scenes: Enzo with his guns and the third-person cameras, gang enemies,
+    /// and the gun models. People use the rigged model through <see cref="HumanoidKit"/> when it has
+    /// been imported, and fall back to greybox capsules when it hasn't.
     /// </summary>
     public static class CharacterKit
     {
         public struct Materials
         {
-            public Material coat, skin, gunMetal, gunWood, enemyCoat, heavyCoat, hat;
+            public Material coat, skin, gunMetal, gunWood, enemyCoat, heavyCoat, hat, trousers, shoes;
 
             public static Materials Create() => new Materials
             {
@@ -31,6 +33,13 @@ namespace LastDelivery.EditorTools
                 enemyCoat = Lit("EnemyCoat", new Color(0.2f, 0.17f, 0.13f), 0.25f),
                 heavyCoat = Lit("HeavyCoat", new Color(0.13f, 0.15f, 0.2f), 0.25f),
                 hat = Lit("Hat", new Color(0.06f, 0.06f, 0.06f), 0.2f),
+                trousers = Lit("Trousers", new Color(0.11f, 0.11f, 0.12f), 0.2f),
+                shoes = Lit("Shoes", new Color(0.03f, 0.025f, 0.02f), 0.55f),
+            };
+
+            public HumanoidKit.Outfit Outfit(Material shirt) => new HumanoidKit.Outfit
+            {
+                skin = skin, shirt = shirt, trousers = trousers, shoes = shoes, hat = hat,
             };
         }
 
@@ -58,14 +67,17 @@ namespace LastDelivery.EditorTools
             obstacle.height = 1.8f;
             obstacle.carving = false;
 
-            var body = Primitive(PrimitiveType.Capsule, "Body", player.transform, new Vector3(0f, 0.75f, 0f),
-                new Vector3(0.6f, 0.75f, 0.6f), m.coat, layer, collider: false, isStatic: false).transform;
+            bool rigged = HumanoidKit.Available(out GameObject model, out RuntimeAnimatorController animator);
+            Transform body = null;
             var upper = new GameObject("Upper").transform;
             upper.SetParent(player.transform, false);
             upper.gameObject.layer = layer;
-            Primitive(PrimitiveType.Sphere, "Head", upper, new Vector3(0f, 1.62f, 0f), Vector3.one * 0.26f, m.skin, layer, collider: false, isStatic: false);
-            Primitive(PrimitiveType.Cylinder, "Hat Brim", upper, new Vector3(0f, 1.76f, 0f), new Vector3(0.44f, 0.012f, 0.44f), m.hat, layer, collider: false, isStatic: false);
-            Primitive(PrimitiveType.Cylinder, "Hat Crown", upper, new Vector3(0f, 1.83f, 0f), new Vector3(0.27f, 0.07f, 0.27f), m.hat, layer, collider: false, isStatic: false);
+            if (!rigged)
+            {
+                body = Primitive(PrimitiveType.Capsule, "Body", player.transform, new Vector3(0f, 0.75f, 0f),
+                    new Vector3(0.6f, 0.75f, 0.6f), m.coat, layer, collider: false, isStatic: false).transform;
+                GreyboxHead(upper, m, layer, collider: false);
+            }
 
             cameraTarget = new GameObject("Camera Target").transform;
             cameraTarget.SetParent(player.transform, false);
@@ -78,6 +90,9 @@ namespace LastDelivery.EditorTools
 
             // Models for every gun Enzo might pick up, not only the ones he starts with.
             var view = BuildWeaponView(upper, new Vector3(0.22f, 1.3f, 0.32f), m, modelWeapons, layer, out Transform hand);
+            // Enzo's capsule takes his hits; his bone colliders only matter once he's dead.
+            if (rigged)
+                HumanoidKit.Build(player.transform, model, animator, m.Outfit(m.coat), layer, damageable, view, liveParts: false);
 
             var enzo = player.AddComponent<EnzoController>();
             SetField(enzo, "inputActions", inputActions);
@@ -104,24 +119,36 @@ namespace LastDelivery.EditorTools
             root.transform.SetParent(parent, false);
             root.transform.SetPositionAndRotation(position, Quaternion.Euler(0f, yaw, 0f));
 
-            var torso = new GameObject("Torso").transform;
-            torso.SetParent(root.transform, false);
-            torso.gameObject.layer = layer;
             var coat = archetype != null && archetype.weapon != null && archetype.weapon.fireMode == FireMode.FullAuto ? m.heavyCoat : m.enemyCoat;
-            var body = Primitive(PrimitiveType.Capsule, "Body", torso, new Vector3(0f, 0.75f, 0f), new Vector3(0.6f, 0.75f, 0.6f), coat, layer, collider: true, isStatic: false);
-            var upper = new GameObject("Upper").transform;
-            upper.SetParent(torso, false);
-            upper.gameObject.layer = layer;
-            var head = Primitive(PrimitiveType.Sphere, "Head", upper, new Vector3(0f, 1.62f, 0f), Vector3.one * 0.26f, m.skin, layer, collider: true, isStatic: false);
-            Primitive(PrimitiveType.Cylinder, "Hat Brim", upper, new Vector3(0f, 1.76f, 0f), new Vector3(0.44f, 0.012f, 0.44f), m.hat, layer, collider: false, isStatic: false);
-            Primitive(PrimitiveType.Cylinder, "Hat Crown", upper, new Vector3(0f, 1.83f, 0f), new Vector3(0.27f, 0.07f, 0.27f), m.hat, layer, collider: false, isStatic: false);
-
+            bool rigged = HumanoidKit.Available(out GameObject model, out RuntimeAnimatorController animator);
             var damageable = root.AddComponent<Damageable>();
-            body.AddComponent<Hitbox>().Set(damageable, HitZone.Body);
-            head.AddComponent<Hitbox>().Set(damageable, HitZone.Head);
+            Transform torso = null;
+            GameObject body = null;
+            Transform upper;
+            if (rigged)
+            {
+                upper = new GameObject("Upper").transform;
+                upper.SetParent(root.transform, false);
+                upper.gameObject.layer = layer;
+            }
+            else
+            {
+                torso = new GameObject("Torso").transform;
+                torso.SetParent(root.transform, false);
+                torso.gameObject.layer = layer;
+                body = Primitive(PrimitiveType.Capsule, "Body", torso, new Vector3(0f, 0.75f, 0f), new Vector3(0.6f, 0.75f, 0.6f), coat, layer, collider: true, isStatic: false);
+                upper = new GameObject("Upper").transform;
+                upper.SetParent(torso, false);
+                upper.gameObject.layer = layer;
+                var head = GreyboxHead(upper, m, layer, collider: true);
+                body.AddComponent<Hitbox>().Set(damageable, HitZone.Body);
+                head.AddComponent<Hitbox>().Set(damageable, HitZone.Head);
+            }
 
             var weapons = archetype != null && archetype.weapon != null ? new[] { archetype.weapon } : new WeaponDefinition[0];
             var view = BuildWeaponView(upper, new Vector3(0.22f, 1.3f, 0.32f), m, weapons, layer, out _);
+            if (rigged)
+                HumanoidKit.Build(root.transform, model, animator, m.Outfit(coat), layer, damageable, view, liveParts: true);
 
             var agent = root.AddComponent<NavMeshAgent>();
             agent.radius = ProjectSetup.AgentRadius;
@@ -131,8 +158,17 @@ namespace LastDelivery.EditorTools
             agent.enabled = false; // enabled by the brain once the nav mesh is baked
 
             var brain = root.AddComponent<EnemyBrain>();
-            brain.Configure(archetype, torso, body.transform, upper, view, alerted, seed);
+            brain.Configure(archetype, torso, body != null ? body.transform : null, upper, view, alerted, seed);
             return brain;
+        }
+
+        /// <summary>The capsule people's head and hat, used when the rigged model isn't imported.</summary>
+        public static GameObject GreyboxHead(Transform upper, Materials m, int layer, bool collider)
+        {
+            var head = Primitive(PrimitiveType.Sphere, "Head", upper, new Vector3(0f, 1.62f, 0f), Vector3.one * 0.26f, m.skin, layer, collider: collider, isStatic: false);
+            Primitive(PrimitiveType.Cylinder, "Hat Brim", upper, new Vector3(0f, 1.76f, 0f), new Vector3(0.44f, 0.012f, 0.44f), m.hat, layer, collider: false, isStatic: false);
+            Primitive(PrimitiveType.Cylinder, "Hat Crown", upper, new Vector3(0f, 1.83f, 0f), new Vector3(0.27f, 0.07f, 0.27f), m.hat, layer, collider: false, isStatic: false);
+            return head;
         }
 
         // ------------------------------------------------------------------ Guns
@@ -184,8 +220,12 @@ namespace LastDelivery.EditorTools
             root.SetParent(parent, false);
             root.gameObject.layer = layer;
             float muzzleZ;
-            if (weapon.fireMode == FireMode.FullAuto)
+            Vector3 grip, support = Vector3.zero;
+            bool twoHanded = weapon.fireMode == FireMode.FullAuto;
+            if (twoHanded)
             {
+                // Held in closer than a pistol, so the left hand reaches the fore grip.
+                root.localPosition = new Vector3(-0.15f, 0f, -0.18f);
                 Box("Receiver", root, new Vector3(0f, 0f, 0.1f), new Vector3(0.05f, 0.07f, 0.34f), m.gunMetal, layer, collider: false, isStatic: false);
                 Box("Barrel", root, new Vector3(0f, 0.01f, 0.4f), new Vector3(0.03f, 0.03f, 0.28f), m.gunMetal, layer, collider: false, isStatic: false);
                 Box("Stock", root, new Vector3(0f, -0.03f, -0.22f), new Vector3(0.045f, 0.09f, 0.3f), m.gunWood, layer, collider: false, isStatic: false);
@@ -194,6 +234,8 @@ namespace LastDelivery.EditorTools
                 var drum = Primitive(PrimitiveType.Cylinder, "Drum", root, new Vector3(0f, -0.07f, 0.14f), new Vector3(0.14f, 0.025f, 0.14f), m.gunMetal, layer, collider: false, isStatic: false);
                 drum.transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
                 muzzleZ = 0.55f;
+                grip = new Vector3(0f, -0.11f, -0.04f);
+                support = new Vector3(-0.01f, -0.12f, 0.25f);
             }
             else
             {
@@ -204,12 +246,24 @@ namespace LastDelivery.EditorTools
                 var grip = Box("Grip", root, new Vector3(0f, -0.055f, -0.025f), new Vector3(0.028f, 0.08f, 0.035f), m.gunWood, layer, collider: false, isStatic: false);
                 grip.transform.localRotation = Quaternion.Euler(-15f, 0f, 0f);
                 muzzleZ = 0.13f;
+                grip = new Vector3(0f, -0.085f, -0.085f);
+                support = new Vector3(-0.03f, -0.1f, -0.06f); // cupping the right hand when aimed
             }
             var muzzle = new GameObject("Muzzle").transform;
             muzzle.SetParent(root, false);
             muzzle.localPosition = new Vector3(0f, 0.012f, muzzleZ);
+            var gripPoint = new GameObject("Grip Point").transform;
+            gripPoint.SetParent(root, false);
+            gripPoint.localPosition = grip;
+            var supportPoint = new GameObject("Support Point").transform;
+            supportPoint.SetParent(root, false);
+            supportPoint.localPosition = support;
             root.gameObject.SetActive(false);
-            return new WeaponView.Model { weapon = weapon, root = root.gameObject, muzzle = muzzle };
+            return new WeaponView.Model
+            {
+                weapon = weapon, root = root.gameObject, muzzle = muzzle,
+                grip = gripPoint, support = supportPoint, twoHanded = twoHanded,
+            };
         }
 
         // ------------------------------------------------------------------ Cameras

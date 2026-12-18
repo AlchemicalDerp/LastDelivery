@@ -1,3 +1,4 @@
+using LastDelivery.Characters;
 using LastDelivery.Combat;
 using UnityEngine;
 
@@ -8,7 +9,7 @@ namespace LastDelivery.NPC
     /// shoved, grabbed and pinned, and can be intimidated if it also has an <see cref="Intimidatable"/>.
     /// </summary>
     [RequireComponent(typeof(Damageable))]
-    public sealed class Civilian : MonoBehaviour, IMeleeTarget
+    public sealed class Civilian : MonoBehaviour, IMeleeTarget, IBodyPose
     {
         [SerializeField] Transform body;
         [SerializeField] float cowerHeightScale = 0.6f;
@@ -26,6 +27,11 @@ namespace LastDelivery.NPC
         public bool IsCowering => cowering;
         // A frightened bystander doesn't fight the hold.
         public bool WantsToBreakFree => false;
+
+        float IBodyPose.Crouch => cowering && holder == null ? 1f : 0f;
+        bool IBodyPose.Aiming => false;
+        Vector3? IBodyPose.LookTarget => null;
+        bool IBodyPose.IsDead => damageable != null && damageable.IsDead;
 
         void Awake()
         {
