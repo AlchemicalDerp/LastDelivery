@@ -110,6 +110,7 @@ namespace LastDelivery.EditorTools
                 Debug.LogWarning($"[Characters] {HumanoidKit.ModelPath} is missing clips {string.Join(", ", missing)}; people stay greybox.");
                 return null;
             }
+            MixamoRig.EnsureAll();
             var pick = Choose();
             Debug.Log($"[Characters] Animator clips: walk {pick.walk.name} ({pick.gait.walk:F2} m/s), crouch walk {pick.crouchWalk.name} " +
                 $"({pick.gait.crouchWalk:F2}), low walk {pick.lowWalk.name} ({pick.gait.lowWalk:F2}), " +

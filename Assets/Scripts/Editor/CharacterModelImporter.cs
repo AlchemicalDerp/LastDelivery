@@ -14,6 +14,7 @@ namespace LastDelivery.EditorTools
     /// Mixamo files in Assets/ThirdParty/Mixamo (animation only, "without skin") get their own avatar,
     /// so Unity can retarget them onto our model, and one clip named after the file. Their walks travel;
     /// the travel is taken out as root motion, which the animators don't apply, so they walk on the spot.
+    /// Their avatars start from the first frame's pose; <see cref="MixamoRig"/> then T-poses them.
     /// </summary>
     public sealed class CharacterModelImporter : AssetPostprocessor
     {
@@ -43,8 +44,11 @@ namespace LastDelivery.EditorTools
                 mixamo.importVisibility = false;
                 mixamo.importBlendShapes = false;
                 mixamo.materialImportMode = ModelImporterMaterialImportMode.None;
-                mixamo.animationType = ModelImporterAnimationType.Human;
-                mixamo.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
+                // Set only when different, so the T-pose MixamoRig wrote into the avatar survives.
+                if (mixamo.animationType != ModelImporterAnimationType.Human)
+                    mixamo.animationType = ModelImporterAnimationType.Human;
+                if (mixamo.avatarSetup != ModelImporterAvatarSetup.CreateFromThisModel)
+                    mixamo.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
                 mixamo.importAnimation = true;
                 return;
             }

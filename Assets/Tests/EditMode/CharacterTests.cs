@@ -6,8 +6,6 @@ using NUnit.Framework;
 using UnityEditor;
 using UnityEditor.Animations;
 using UnityEngine;
-using UnityEngine.Animations;
-using UnityEngine.Playables;
 
 namespace LastDelivery.Tests
 {
@@ -137,14 +135,24 @@ namespace LastDelivery.Tests
                 Assert.That(clip.isLooping, Is.EqualTo(CharacterModelImporter.Loops(name)), name);
                 Debug.Log($"[Measure] Mixamo {name}: {clip.length:0.000} s, average speed {clip.averageSpeed:F3}");
 
-                // Unity builds the avatar from the file's default pose, which has to be the T-pose.
+                // The avatar has to be built from a T-pose; the file's own default pose is a step.
+                Assert.That(importer.userData, Is.EqualTo(MixamoRig.Marker), $"{name}: T-posed by Configure Project.");
                 var model = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(path));
                 try
                 {
-                    var bones = model.GetComponentsInChildren<Transform>().GroupBy(t => t.name.Substring(t.name.LastIndexOf(':') + 1))
-                        .ToDictionary(g => g.Key, g => g.First());
-                    Assert.That(Mathf.Abs(bones["LeftHand"].position.y - bones["LeftArm"].position.y), Is.LessThan(0.1f),
-                        $"{name}: arms level in the default pose. Hand {bones["LeftHand"].position:F3}, arm {bones["LeftArm"].position:F3}");
+                    model.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+                    var byName = model.GetComponentsInChildren<Transform>().GroupBy(t => t.name).ToDictionary(g => g.Key, g => g.First());
+                    foreach (var bone in importer.humanDescription.skeleton)
+                        if (byName.TryGetValue(bone.name, out var t) && t != model.transform)
+                            t.SetLocalPositionAndRotation(bone.position, bone.rotation);
+                    var bones = byName.Values.GroupBy(t => t.name.Substring(t.name.LastIndexOf(':') + 1)).ToDictionary(g => g.Key, g => g.First());
+                    string dump = string.Join("; ", new[] { "Hips", "LeftArm", "LeftHand", "RightHand", "LeftFoot", "LeftToe_End" }
+                        .Where(bones.ContainsKey).Select(n => $"{n} {bones[n].position:F3}"));
+                    Assert.That(Mathf.Abs(bones["LeftHand"].position.y - bones["LeftArm"].position.y), Is.LessThan(0.05f), $"{name}: arms level. {dump}");
+                    Assert.That(bones["LeftHand"].position.x, Is.LessThan(bones["LeftArm"].position.x - 0.4f), $"{name}: left arm out to -X. {dump}");
+                    Assert.That(bones["RightHand"].position.x, Is.GreaterThan(0.4f), $"{name}: right arm out to +X. {dump}");
+                    Assert.That(bones["LeftFoot"].position.y, Is.InRange(0.02f, 0.2f), $"{name}: feet on the ground. {dump}");
+                    Assert.That(bones["Hips"].position.y, Is.InRange(0.85f, 1.15f), $"{name}: legs straight. {dump}");
                 }
                 finally
                 {
@@ -169,35 +177,37 @@ namespace LastDelivery.Tests
                 foreach (string name in present.Where(n => n != "Idle_To_Running"))
                 {
                     var clip = HumanoidAnimator.Mixamo(name);
-                    var graph = PlayableGraph.Create(name);
+                    float lowestTop = float.MaxValue, highestTop = 0f, lowestFoot = float.MaxValue, drift = 0f;
+                    float footLow = float.MaxValue, footHigh = float.MinValue;
+                    AnimationMode.StartAnimationMode();
                     try
                     {
-                        var output = AnimationPlayableOutput.Create(graph, "Out", animator);
-                        var play = AnimationClipPlayable.Create(graph, clip);
-                        play.SetApplyFootIK(false);
-                        output.SetSourcePlayable(play);
-                        float lowestTop = float.MaxValue, highestTop = 0f, lowestFoot = float.MaxValue, drift = 0f;
                         for (int i = 0; i < 8; i++)
                         {
-                            play.SetTime(clip.length * i / 8f);
-                            graph.Evaluate();
+                            AnimationMode.BeginSampling();
+                            AnimationMode.SampleAnimationClip(model, clip, clip.length * i / 8f);
+                            AnimationMode.EndSampling();
                             float top = head.position.y - model.transform.position.y;
                             lowestTop = Mathf.Min(lowestTop, top);
                             highestTop = Mathf.Max(highestTop, top);
                             lowestFoot = Mathf.Min(lowestFoot, Mathf.Min(leftFoot.position.y, rightFoot.position.y) - model.transform.position.y);
                             Vector3 hips = animator.GetBoneTransform(HumanBodyBones.Hips).position - model.transform.position;
+                            float stride = leftFoot.position.z - model.transform.position.z - hips.z;
+                            footLow = Mathf.Min(footLow, stride);
+                            footHigh = Mathf.Max(footHigh, stride);
                             drift = Mathf.Max(drift, new Vector2(hips.x, hips.z).magnitude);
                         }
-                        Debug.Log($"[Measure] Mixamo {name} on the model: head top {lowestTop:0.000}-{highestTop:0.000}, lowest foot {lowestFoot:0.000}, hips off centre {drift:0.000}");
-                        bool crouched = name.StartsWith("Crouched");
-                        Assert.That(highestTop, crouched ? Is.InRange(0.8f, 1.65f) : Is.InRange(1.6f, 1.9f), $"{name}: head height.");
-                        Assert.That(lowestFoot, Is.InRange(-0.05f, 0.2f), $"{name}: feet on the ground.");
-                        Assert.That(drift, Is.LessThan(0.35f), $"{name}: walks on the spot.");
                     }
                     finally
                     {
-                        graph.Destroy();
+                        AnimationMode.StopAnimationMode();
                     }
+                    Debug.Log($"[Measure] Mixamo {name} on the model: head top {lowestTop:0.000}-{highestTop:0.000}, lowest foot {lowestFoot:0.000}, hips off centre {drift:0.000}, foot swing {footHigh - footLow:0.000}");
+                    Assert.That(footHigh - footLow, Is.GreaterThan(0.05f), $"{name}: the clip moved the legs (if not, sampling did nothing).");
+                    bool crouched = name.StartsWith("Crouched");
+                    Assert.That(highestTop, crouched ? Is.InRange(0.8f, 1.65f) : Is.InRange(1.6f, 1.9f), $"{name}: head height.");
+                    Assert.That(lowestFoot, Is.InRange(-0.05f, 0.2f), $"{name}: feet on the ground.");
+                    Assert.That(drift, Is.LessThan(0.35f), $"{name}: walks on the spot.");
                 }
             }
             finally
