@@ -415,7 +415,7 @@ namespace LastDelivery.Tests
             var body = gunman.GetComponentInChildren<HumanoidBody>();
             var head = gunman.GetComponentsInChildren<Hitbox>().Single(h => h.Zone == HitZone.Head).GetComponent<Collider>();
             // Hold the man fully crouched, as cover does, and see where his head ends up.
-            gunman.enabled = false;
+            Unseat(gunman);
             body.Animator.SetFloat(HumanoidBody.CrouchId, 1f);
             for (int i = 0; i < 90; i++)
             {
@@ -440,6 +440,9 @@ namespace LastDelivery.Tests
             var body = gunman.GetComponentInChildren<HumanoidBody>();
             var hips = body.Animator.GetBoneTransform(HumanBodyBones.Hips);
             var head = body.Animator.GetBoneTransform(HumanBodyBones.Head);
+            // Standing: the seated man is checked in SeatedMenSlumpWhereTheySit.
+            Unseat(gunman);
+            yield return new WaitForSeconds(0.3f);
             float headBefore = head.position.y;
             Assert.That(body.GetComponentsInChildren<CharacterJoint>(), Is.Empty, "Joints wait for death, so they bend around the pose he dies in.");
             gunman.Damageable.ApplyDamage(new DamageInfo
@@ -474,7 +477,7 @@ namespace LastDelivery.Tests
             {
                 var gunman = EnemyBrain.All.First(e => e.name.Contains(which));
                 var body = gunman.GetComponentInChildren<HumanoidBody>();
-                gunman.enabled = false;
+                Unseat(gunman);
                 body.CrouchOverride = 1f;
                 yield return new WaitForSeconds(0.8f);
                 var hips = body.Animator.GetBoneTransform(HumanBodyBones.Hips);
@@ -503,6 +506,91 @@ namespace LastDelivery.Tests
                 Assert.That(rise, Is.LessThan(0.3f), $"{which}: he doesn't jump up when he dies.");
                 Assert.That(travel, Is.LessThan(1.5f), $"{which}: he drops where he was.");
             }
+        }
+
+        /// <summary>Stops a gunman's brain and, if he's sitting in the booth, stands him at its open end.</summary>
+        static void Unseat(EnemyBrain gunman)
+        {
+            bool wasSeated = gunman.IsSeated;
+            gunman.enabled = false;
+            var body = gunman.GetComponentInChildren<HumanoidBody>();
+            body.SeatedOverride = 0f;
+            if (wasSeated)
+                gunman.transform.position = gunman.StandPoint;
+        }
+
+        [UnityTest]
+        public IEnumerator TheBoothMenSitUntilTheFightStarts()
+        {
+            var booth = EnemyBrain.All.Where(e => e.name.Contains("booth")).ToArray();
+            if (!booth.Any(e => e.IsSeated))
+                Assert.Ignore("No sitting clip (Assets/ThirdParty/Mixamo/Sitting_Idle.fbx), so the booth men stand.");
+            yield return new WaitForSeconds(0.6f);
+            foreach (var gunman in booth)
+            {
+                var body = gunman.GetComponentInChildren<HumanoidBody>();
+                var hips = body.Animator.GetBoneTransform(HumanBodyBones.Hips);
+                float feet = Mathf.Min(body.Animator.GetBoneTransform(HumanBodyBones.LeftFoot).position.y,
+                    body.Animator.GetBoneTransform(HumanBodyBones.RightFoot).position.y);
+                Vector3 local = gunman.transform.InverseTransformPoint(hips.position);
+                bool onSeat = Physics.Raycast(hips.position, Vector3.down, out RaycastHit hit, 1.2f, 1 << Gunfire.EnvironmentLayer, QueryTriggerInteraction.Ignore);
+                Report($"Seated {gunman.name}: hips height, hips above what's under them, hips forward of his root, lowest foot (m)",
+                    hips.position.y, onSeat ? hips.position.y - hit.point.y : -1f, local.z, feet);
+                Assert.That(gunman.IsSeated, Is.True, gunman.name);
+                Assert.That(body.SeatedAmount, Is.EqualTo(1f), gunman.name);
+                Assert.That(onSeat && hit.collider.name == "Seat", Is.True, $"{gunman.name}: hips over the bench (under them: {(onSeat ? hit.collider.name : "nothing")}).");
+                Assert.That(hips.position.y - hit.point.y, Is.InRange(-0.02f, 0.3f), $"{gunman.name}: sitting on it, not floating or sunk in.");
+                Assert.That(feet, Is.LessThan(0.2f), $"{gunman.name}: feet on the floor.");
+            }
+
+            director.StartFight();
+            yield return new WaitForSeconds(EnemyBrain.RiseTime + 0.8f);
+            foreach (var gunman in booth)
+            {
+                var body = gunman.GetComponentInChildren<HumanoidBody>();
+                var agent = gunman.GetComponent<NavMeshAgent>();
+                Report($"Standing {gunman.name}: seated blend, distance from stand point (m)", body.SeatedAmount,
+                    Vector3.Distance(gunman.transform.position, gunman.StandPoint));
+                Assert.That(gunman.IsSeated, Is.False, $"{gunman.name} got up.");
+                Assert.That(body.SeatedAmount, Is.LessThan(0.05f), gunman.name);
+                Assert.That(agent.enabled && agent.isOnNavMesh, Is.True, $"{gunman.name} is back on the nav mesh.");
+                Assert.That(gunman.State, Is.Not.EqualTo(EnemyState.Idle), gunman.name);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator SeatedMenSlumpWhereTheySit()
+        {
+            director.enabled = false;
+            var gunman = EnemyBrain.All.First(e => e.name.Contains("booth, 1"));
+            if (!gunman.IsSeated)
+                Assert.Ignore("No sitting clip, so the booth men stand.");
+            var body = gunman.GetComponentInChildren<HumanoidBody>();
+            yield return new WaitForSeconds(0.6f);
+            var hips = body.Animator.GetBoneTransform(HumanBodyBones.Hips);
+            var head = body.Animator.GetBoneTransform(HumanBodyBones.Head);
+            Vector3 start = hips.position;
+            gunman.Damageable.ApplyDamage(new DamageInfo
+            {
+                amount = 1000f, point = head.position, direction = gunman.transform.forward, force = 5f,
+            });
+            float topSpeed = 0f, rise = 0f, travel = 0f;
+            for (float until = Time.time + 2f; Time.time < until;)
+            {
+                yield return new WaitForFixedUpdate();
+                if (!body.IsLimp)
+                    continue;
+                foreach (var b in body.Bodies)
+                    topSpeed = Mathf.Max(topSpeed, b.linearVelocity.magnitude);
+                rise = Mathf.Max(rise, hips.position.y - start.y);
+                Vector3 moved = hips.position - start;
+                travel = Mathf.Max(travel, new Vector2(moved.x, moved.z).magnitude);
+            }
+            Report("Seated death: top speed (m/s), hips rise, hips travel (m)", topSpeed, rise, travel);
+            Assert.That(body.IsLimp, Is.True);
+            Assert.That(topSpeed, Is.LessThan(6f), "No body part is flung.");
+            Assert.That(rise, Is.LessThan(0.3f), "He doesn't jump up out of the seat.");
+            Assert.That(travel, Is.LessThan(1f), "He slumps where he sat.");
         }
 
         [UnityTest]

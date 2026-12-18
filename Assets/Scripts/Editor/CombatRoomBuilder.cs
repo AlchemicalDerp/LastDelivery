@@ -124,12 +124,20 @@ namespace LastDelivery.EditorTools
             CharacterKit.BuildCameras(enzo, cameraTarget, env, farClip: 150f);
 
             var enemies = new GameObject("Enemies").transform;
-            // The back booth. They stand at its open end, eating and talking (no sitting animation yet).
+            // The back booth. With a sitting clip they sit facing each other at its aisle end and step
+            // out to its open end when the fight starts; without one they stand there talking.
+            var standAt = new[] { new Vector3(4.6f, 0f, 3.8f), new Vector3(4.7f, 0f, 4.9f) };
+            bool sit = HumanoidAnimator.Choose()?.sit != null;
             var first = new[]
             {
-                CharacterKit.BuildEnemy("Gunman (booth, 1)", enemies, new Vector3(4.6f, 0f, 3.8f), 220f, CombatData.Gunman, people, false, 11),
-                CharacterKit.BuildEnemy("Gunman (booth, 2)", enemies, new Vector3(4.7f, 0f, 4.9f), 250f, CombatData.Gunman, people, false, 12),
+                sit ? CharacterKit.BuildEnemy("Gunman (booth, 1)", enemies, BackBoothSeat(-1), 0f, CombatData.Gunman, people, false, 11)
+                    : CharacterKit.BuildEnemy("Gunman (booth, 1)", enemies, standAt[0], 220f, CombatData.Gunman, people, false, 11),
+                sit ? CharacterKit.BuildEnemy("Gunman (booth, 2)", enemies, BackBoothSeat(1), 180f, CombatData.Gunman, people, false, 12)
+                    : CharacterKit.BuildEnemy("Gunman (booth, 2)", enemies, standAt[1], 250f, CombatData.Gunman, people, false, 12),
             };
+            if (sit)
+                for (int i = 0; i < first.Length; i++)
+                    first[i].Seat(standAt[i]);
             // The car: they wait inactive on the sidewalk where the car will stop.
             var second = new[]
             {
@@ -256,12 +264,20 @@ namespace LastDelivery.EditorTools
             }
         }
 
+        public static readonly Vector3 BackBoothCenter = new Vector3(6.65f, 0f, 4.3f);
+        /// <summary>How far in from the booth's aisle end the seated men sit, and in from the seat's middle toward the table.</summary>
+        public const float SeatInset = 0.7f, SeatForward = 0.1f;
+
+        /// <summary>Where a man sits on the back booth's bench on <paramref name="side"/> (-1 the door side, 1 the far side), facing the table.</summary>
+        public static Vector3 BackBoothSeat(float side) =>
+            BackBoothCenter + new Vector3(-1.3f + SeatInset, 0f, side * (0.75f - SeatForward));
+
         static void BuildBooths(Transform world, Palette p, int env)
         {
             var booths = new GameObject("Booths").transform;
             booths.SetParent(world, false);
             // Along the right wall: seat backs face the front door, so they're cover against it.
-            foreach (float z in new[] { -2.6f, 0.9f, 4.3f })
+            foreach (float z in new[] { -2.6f, 0.9f, BackBoothCenter.z })
                 Booth(booths, p, env, new Vector3(6.65f, 0f, z), alongX: false, length: 2.6f);
             // Along the front windows: seat backs face the door's side of the room.
             foreach (float x in new[] { -6.2f, -2.8f })

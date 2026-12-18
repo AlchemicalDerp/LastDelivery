@@ -80,23 +80,31 @@ namespace LastDelivery.Tests
             var controller = AssetDatabase.LoadAssetAtPath<AnimatorController>(ControllerPath);
             Assert.That(controller, Is.Not.Null, ControllerPath);
             var names = controller.parameters.Select(p => p.name).ToArray();
-            Assert.That(names, Is.EquivalentTo(new[] { "Speed", "Crouch", "Pace", "Back" }));
+            Assert.That(names, Is.EquivalentTo(new[] { "Speed", "Crouch", "Pace", "Back", "Seated" }));
             Assert.That(controller.layers[0].iKPass, Is.True);
             var state = controller.layers[0].stateMachine.defaultState;
             Assert.That(state, Is.Not.Null);
             Assert.That(state.speedParameterActive, Is.True);
             Assert.That(state.speedParameter, Is.EqualTo("Pace"));
-            var tree = state.motion as BlendTree;
-            Assert.That(tree, Is.Not.Null);
+            var top = state.motion as BlendTree;
+            Assert.That(top, Is.Not.Null);
+            var pick = HumanoidAnimator.Choose();
+            Assert.That(pick, Is.Not.Null);
+            // With a sitting clip, Seated blends between all the standing motion and sitting.
+            var tree = top;
+            if (pick.sit != null)
+            {
+                Assert.That(top.blendParameter, Is.EqualTo("Seated"));
+                Assert.That(top.children[1].motion, Is.EqualTo(pick.sit));
+                tree = (BlendTree)top.children[0].motion;
+            }
             Assert.That(tree.blendParameter, Is.EqualTo("Crouch"));
             Assert.That(tree.children.Select(c => c.threshold).ToArray(), Is.EqualTo(new[] { 0f, HumanoidBody.CrouchPoseThreshold, 1f }));
 
             // The clips it plays are the ones on this machine: Mixamo's where the files are there.
-            var pick = HumanoidAnimator.Choose();
-            Assert.That(pick, Is.Not.Null);
-            var expected = new[] { pick.idle, pick.walk, pick.run, pick.crouch, pick.crouchWalk, pick.cover, pick.lowWalk, pick.back }
+            var expected = new[] { pick.idle, pick.walk, pick.run, pick.crouch, pick.crouchWalk, pick.cover, pick.lowWalk, pick.back, pick.sit }
                 .Where(c => c != null).Select(c => c.name).Distinct().ToArray();
-            var used = HumanoidAnimator.ClipsUnder(tree).Select(c => c != null ? c.name : "(missing)").Distinct().ToArray();
+            var used = HumanoidAnimator.ClipsUnder(top).Select(c => c != null ? c.name : "(missing)").Distinct().ToArray();
             Assert.That(used, Is.EquivalentTo(expected), "Rebuild with ProjectSetup.ConfigureProject after adding or removing Mixamo files.");
             var standing = (BlendTree)tree.children[0].motion;
             if (pick.back != null)
@@ -213,8 +221,8 @@ namespace LastDelivery.Tests
                         Assert.That(footHigh - footLow, Is.GreaterThan(0.05f), $"{name}: the clip moved the legs (if not, sampling did nothing).");
                     else
                         Assert.That(highestTop - lowestTop, Is.LessThan(0.15f), $"{name}: an idle stays put.");
-                    bool crouched = name.StartsWith("Crouch");
-                    Assert.That(highestTop, crouched ? Is.InRange(0.8f, 1.65f) : Is.InRange(1.5f, 1.9f), $"{name}: head height.");
+                    bool crouched = name.StartsWith("Crouch"), sitting = name.StartsWith("Sitting");
+                    Assert.That(highestTop, sitting ? Is.InRange(1.0f, 1.45f) : crouched ? Is.InRange(0.8f, 1.65f) : Is.InRange(1.5f, 1.9f), $"{name}: head height.");
                     Assert.That(lowestFoot, Is.InRange(-0.05f, 0.2f), $"{name}: feet on the ground.");
                     // Sampling here leaves the clip's travel in the pose; the play tests check that people walk on the spot.
                 }

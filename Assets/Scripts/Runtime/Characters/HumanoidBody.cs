@@ -19,6 +19,9 @@ namespace LastDelivery.Characters
         public static readonly int CrouchId = Animator.StringToHash("Crouch");
         public static readonly int PaceId = Animator.StringToHash("Pace");
         public static readonly int BackId = Animator.StringToHash("Back");
+        public static readonly int SeatedId = Animator.StringToHash("Seated");
+        /// <summary>How fast the body goes from sitting to standing, in blend per second.</summary>
+        public const float SeatedBlendRate = 2.5f;
 
         // Where the animator's blend trees put the clips.
         public const float WalkThreshold = 1.6f;
@@ -74,6 +77,7 @@ namespace LastDelivery.Characters
         float speed;
         float crouch;
         float back;
+        float seated;
         float rightHand, leftHand, lookWeight;
         Vector3 lastLook;
         bool limp;
@@ -85,6 +89,10 @@ namespace LastDelivery.Characters
         public float Speed => speed;
         public float CrouchAmount => crouch;
         public float BackAmount => back;
+        /// <summary>0 standing, 1 sitting.</summary>
+        public float SeatedAmount => seated;
+        /// <summary>Holds the body sitting (1) or standing (0) at once, for scripted scenes and tests.</summary>
+        public float? SeatedOverride { get; set; }
         public Gait Gaits => gait;
         public IReadOnlyList<Rigidbody> Bodies => bodies;
         public IReadOnlyList<Collider> Parts => parts;
@@ -192,6 +200,9 @@ namespace LastDelivery.Characters
             animator.SetFloat(SpeedId, speed);
             animator.SetFloat(CrouchId, crouch);
             animator.SetFloat(BackId, back);
+            bool wantSeat = pose != null && !pose.IsDead && pose.Seated;
+            seated = SeatedOverride ?? Mathf.MoveTowards(seated, wantSeat ? 1f : 0f, SeatedBlendRate * dt);
+            animator.SetFloat(SeatedId, seated);
             animator.SetFloat(PaceId, Pace(speed, crouch, back, gait) * (Reversed(back, crouch, gait) ? -1f : 1f));
         }
 

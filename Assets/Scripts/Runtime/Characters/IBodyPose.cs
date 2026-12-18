@@ -15,5 +15,7 @@ namespace LastDelivery.Characters
         /// <summary>Where the head turns, or null to look ahead.</summary>
         Vector3? LookTarget { get; }
         bool IsDead { get; }
+        /// <summary>Sitting down (on a booth bench); the body plays the seated clip if it has one.</summary>
+        bool Seated { get; }
     }
 }

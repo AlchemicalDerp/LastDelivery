@@ -325,7 +325,7 @@ Added at the owner's request after the Milestone 3 review. The model is the owne
 - **Fixed on the first PC run:** the avatar was built from a crouch-walk frame, because the FBX names no current take and Unity used the first one, `CrouchWalk`. The export now puts `BindPose` first, and a test checks for the T-pose. Two new play tests counted frames rather than seconds; at about 500 fps that was under a tenth of a second, so they now wait in real time.
 - The generated run cycle has five keys and looks stiff (the walks are now Mixamo's where the files are present). Feet can slide where a clip hits its 0.6×–1.6× pace limit.
 - Sideways steps play the walk forwards. There is no strafe clip.
-- Gunmen seated in the booths squat on the bench; there is no sitting clip. The owner cowers in the cover pose.
+- With `Sitting_Idle`, the two back-booth gunmen sit facing each other at the booth's aisle end. When they become aware (seen, shot at, or the fight starting) they get up over 0.7 s, sliding out to the booth's open end while their legs blend from sitting to standing, then take cover as before. There is no stand-up clip, so getting up is a slide rather than a step. Without the clip they stand at the booth's open end, as before. The owner cowers in the cover pose.
 - The undershirt has no sleeves, so every man has bare arms; recolouring can't add a coat. The hat is two cylinders on the head bone.
 - The Tommy gun's stock passes through the chest.
 - **Not yet judged by a person:** how it looks in motion, the ragdolls in particular.
@@ -348,6 +348,7 @@ The owner liked the model and asked for two changes: use five Mixamo animations 
   |---|---|---|---|
   | Standing still | `Idle` | `Pose_Standing` | — |
   | Crouched still | `Crouch_Idle` | `Pose_Crouch` | — |
+  | Sitting (booth gunmen) | `Sitting_Idle`, on a new `Seated` parameter over everything else | none: the booth men stand instead | — |
   | Walk | `Walking` | `WalkCycle` | 1.71 m/s (0.85) |
   | Walk backwards | `Walking_Backwards`, on a new `Back` parameter | the walk played in reverse | 1.04 m/s |
   | Crouched walk | `Crouched_Walking` | `CrouchWalk` | 1.19 m/s (0.85) |
@@ -355,7 +356,7 @@ The owner liked the model and asked for two changes: use five Mixamo animations 
   | Run | `Running` | `RunCycle` | 4.05 m/s (3.0) |
 
   Native speeds are Unity's measure of each clip's travel on our model (the fallbacks, measured in the files, are used only if Unity reports none). `HumanoidBody` keeps them per character so Pace matches each clip's stride.
-- `Idle_To_Running` is a one-off start, not a loop, so it is imported but not used. `Running` (added after the first round) replaces the stiff generated run, and `Idle` and `Crouch_Idle` replace the still poses. The cover pose stays our own, because it keeps the head under the diner's counter. A **Sitting** clip would let the booth gunmen sit.
+- `Idle_To_Running` is a one-off start, not a loop, so it is imported but not used. `Running` (added after the first round) replaces the stiff generated run, and `Idle` and `Crouch_Idle` replace the still poses. The cover pose stays our own, because it keeps the head under the diner's counter. `Sitting_Idle` seats the two back-booth gunmen (below).
 - Standing still, Pace eases back to 1× (fully by 0.5 m/s) so the idles breathe at their own rate rather than at the 0.6× floor.
 - After adding or removing Mixamo files, run Configure Project and the three scene builders again: the controller and the scenes record which clips are in use. The committed controller and scenes use the Mixamo clips, so a fresh clone without the files must run those steps too, or people stand in the T-pose.
 
@@ -416,6 +417,7 @@ None.
 | `Crouched_Walking_1.fbx` | Mixamo, a lower "Crouched Walking", without skin, 60 fps | downloaded Dec 2026 | moving while hiding low |
 | `Idle.fbx` | Mixamo, "Idle", without skin, 60 fps | downloaded Dec 2026 | standing still |
 | `Crouch_Idle.fbx` | Mixamo, "Crouch Idle", without skin, 60 fps | downloaded Dec 2026 | crouched still |
+| `Sitting_Idle.fbx` | Mixamo, "Sitting Idle", without skin, 60 fps | downloaded Dec 2026 | the booth gunmen, seated |
 | `Running.fbx` | Mixamo, "Running", without skin, 60 fps | downloaded Dec 2026 | run |
 | `Idle_To_Running.fbx` | Mixamo, "Idle To Running", without skin, 60 fps | downloaded Dec 2026 | imported, not used yet |
 
@@ -456,4 +458,4 @@ Things that have to be done by hand in the editor or outside the repo.
    To rebuild the character FBX from its source (Blender 4.2+, or Python with the `bpy` module), run `python make_fbx.py -- ../Male178.fbx` in `Assets/Art/Characters/Male178/Source~/`.
 5. **Perf runs** now open the vehicle track by default. Add `-ld-scene Combat_Diner` or `-ld-scene Foundation_Weather` to measure the others.
 6. **Measure the Normal preset on a mid-range GPU** (roughly RTX 3060 or RX 6600 class) when one is available, using the perf-run command above.
-7. **Mixamo animations** (each copy of the project needs this once; the files aren't in git): copy `Idle.fbx`, `Crouch_Idle.fbx`, `Walking.fbx`, `Walking_Backwards.fbx`, `Crouched_Walking.fbx`, `Crouched_Walking_1.fbx`, `Running.fbx` and `Idle_To_Running.fbx` into `Assets/ThirdParty/Mixamo/`, then run Configure Project and the three scene builders (step 4). New downloads: FBX for Unity, without skin, 60 fps, not in place.
+7. **Mixamo animations** (each copy of the project needs this once; the files aren't in git): copy `Idle.fbx`, `Crouch_Idle.fbx`, `Sitting_Idle.fbx`, `Walking.fbx`, `Walking_Backwards.fbx`, `Crouched_Walking.fbx`, `Crouched_Walking_1.fbx`, `Running.fbx` and `Idle_To_Running.fbx` into `Assets/ThirdParty/Mixamo/`, then run Configure Project and the three scene builders (step 4). New downloads: FBX for Unity, without skin, 60 fps, not in place.

@@ -52,6 +52,10 @@ namespace LastDelivery.AI
         [SerializeField] WeaponView weaponView;
         [Tooltip("Start the fight already aware of Enzo (reinforcements).")]
         [SerializeField] bool startAlerted;
+        [Tooltip("Starts sitting where it is placed (a booth bench); stands up when it becomes aware.")]
+        [SerializeField] bool seatedAtStart;
+        [Tooltip("Where it steps out to when it stands up: a spot on the nav mesh by the seat.")]
+        [SerializeField] Vector3 standPoint;
         [Tooltip("Within this range an idle enemy notices Enzo even while busy.")]
         [SerializeField] float idleNoticeRange = 6f;
         [SerializeField] int randomSeed;
@@ -94,6 +98,11 @@ namespace LastDelivery.AI
         Transform holder;
         float heldTime;
         bool aimingVisible;
+        bool seated;
+        float riseTimer;
+        Vector3 riseFrom;
+        /// <summary>Seconds to get up from a seat and step out to <see cref="StandPoint"/>.</summary>
+        public const float RiseTime = 0.7f;
 
         public EnemyArchetype Archetype => archetype;
         public EnemyState State { get; private set; } = EnemyState.Idle;
@@ -106,6 +115,9 @@ namespace LastDelivery.AI
         public bool IsDead => State == EnemyState.Dead;
         public bool IsAware => State != EnemyState.Idle;
         public Damageable Damageable => damageable;
+        /// <summary>Sitting, or still getting up.</summary>
+        public bool IsSeated => seated || riseTimer > 0f;
+        public Vector3 StandPoint => standPoint;
 
         public Transform Root => transform;
         public bool CanBeGrabbed => State == EnemyState.Staggered && holder == null;
@@ -115,6 +127,7 @@ namespace LastDelivery.AI
         Vector3? IBodyPose.LookTarget => aimingVisible ? clearShotPoint
             : IsAware && TargetAlive ? TargetPoint(0.9f) : (Vector3?)null;
         bool IBodyPose.IsDead => IsDead;
+        bool IBodyPose.Seated => seated;
         public bool WantsToBreakFree
         {
             get
@@ -163,6 +176,13 @@ namespace LastDelivery.AI
             randomSeed = seed;
         }
 
+        /// <summary>Sits the enemy where it stands; it gets up and steps to <paramref name="stepOutTo"/> when alerted.</summary>
+        public void Seat(Vector3 stepOutTo)
+        {
+            seatedAtStart = true;
+            standPoint = stepOutTo;
+        }
+
         void OnEnable()
         {
             AllBrains.Add(this);
@@ -184,10 +204,16 @@ namespace LastDelivery.AI
             var enzo = FindAnyObjectByType<EnzoController>();
             if (enzo != null)
                 SetTarget(enzo.transform);
-            // Agents start disabled so they don't look for a nav mesh before it is baked.
-            agent.enabled = true;
-            if (agent.isOnNavMesh)
-                agent.Warp(transform.position);
+            // Agents start disabled so they don't look for a nav mesh before it is baked. A seated
+            // enemy keeps it off until it stands: the seat isn't on the nav mesh, and the agent would
+            // snap him out of the booth.
+            seated = seatedAtStart && !startAlerted;
+            if (!seated)
+            {
+                agent.enabled = true;
+                if (agent.isOnNavMesh)
+                    agent.Warp(transform.position);
+            }
             agent.speed = archetype != null ? archetype.runSpeed : 3.8f;
             agent.angularSpeed = 540f;
             agent.acceleration = 14f;
@@ -232,6 +258,30 @@ namespace LastDelivery.AI
             if (archetype != null)
                 suppression = Mathf.Max(0f, suppression - archetype.suppressionDecayPerSec * dt);
             Perceive(dt);
+
+            // However he became aware (seen, shot at, the fight starting), a seated man gets up first.
+            if (seated && State != EnemyState.Idle)
+            {
+                seated = false;
+                riseTimer = RiseTime;
+                riseFrom = transform.position;
+            }
+            if (riseTimer > 0f)
+            {
+                riseTimer -= dt;
+                transform.position = Vector3.Lerp(standPoint, riseFrom, Mathf.Max(0f, riseTimer) / RiseTime);
+                FaceTowards(lastKnownTargetPosition, dt);
+                if (riseTimer <= 0f)
+                {
+                    agent.enabled = true;
+                    if (agent.isOnNavMesh)
+                        agent.Warp(standPoint);
+                }
+                UpdatePosture(dt);
+                if (weaponView != null)
+                    weaponView.PointAt(null, transform);
+                return;
+            }
 
             switch (State)
             {

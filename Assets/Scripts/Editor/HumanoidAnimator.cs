@@ -33,7 +33,7 @@ namespace LastDelivery.EditorTools
         /// <summary>Mixamo files the controller uses when present, each standing in for a generated clip.</summary>
         public static readonly string[] MixamoClips =
         {
-            "Idle", "Crouch_Idle", "Walking", "Walking_Backwards", "Crouched_Walking", "Crouched_Walking_1", "Running", "Idle_To_Running",
+            "Idle", "Crouch_Idle", "Sitting_Idle", "Walking", "Walking_Backwards", "Crouched_Walking", "Crouched_Walking_1", "Running", "Idle_To_Running",
         };
 
         /// <summary>Ground speeds of the Mixamo clips, measured from their root travel, for when Unity reports none.</summary>
@@ -47,6 +47,8 @@ namespace LastDelivery.EditorTools
         public sealed class Selection
         {
             public AnimationClip idle, walk, run, crouch, crouchWalk, cover, lowWalk, back;
+            /// <summary>Sitting on a bench; null without the Mixamo file (no one is seated then).</summary>
+            public AnimationClip sit;
             public HumanoidBody.Gait gait;
         }
 
@@ -68,6 +70,7 @@ namespace LastDelivery.EditorTools
                 crouch = Mixamo("Crouch_Idle") ?? clips["Pose_Crouch"],
                 // The cover pose stays ours: it keeps the head under the diner's 1.05 m counter.
                 cover = clips["Pose_Cover"],
+                sit = Mixamo("Sitting_Idle"),
                 gait = generated,
             };
             pick.run = Either("Running", clips["RunCycle"], generated.run, out pick.gait.run);
@@ -119,7 +122,8 @@ namespace LastDelivery.EditorTools
             var pick = Choose();
             Debug.Log($"[Characters] Animator clips: idle {pick.idle.name}, crouch {pick.crouch.name}, walk {pick.walk.name} ({pick.gait.walk:F2} m/s), run {pick.run.name} ({pick.gait.run:F2}), crouch walk {pick.crouchWalk.name} " +
                 $"({pick.gait.crouchWalk:F2}), low walk {pick.lowWalk.name} ({pick.gait.lowWalk:F2}), " +
-                $"backwards {(pick.back != null ? $"{pick.back.name} ({pick.gait.back:F2})" : "walk reversed")}.");
+                $"backwards {(pick.back != null ? $"{pick.back.name} ({pick.gait.back:F2})" : "walk reversed")}, " +
+                $"sitting {(pick.sit != null ? pick.sit.name : "none (booth men stand)")}.");
 
             EnsureFolder("Assets/Data/Characters");
             var controller = Load() ?? AnimatorController.CreateAnimatorControllerAtPath(ControllerPath);
@@ -139,6 +143,7 @@ namespace LastDelivery.EditorTools
             controller.AddParameter(new AnimatorControllerParameter { name = "Crouch", type = AnimatorControllerParameterType.Float });
             controller.AddParameter(new AnimatorControllerParameter { name = "Pace", type = AnimatorControllerParameterType.Float, defaultFloat = 1f });
             controller.AddParameter(new AnimatorControllerParameter { name = "Back", type = AnimatorControllerParameterType.Float });
+            controller.AddParameter(new AnimatorControllerParameter { name = "Seated", type = AnimatorControllerParameterType.Float });
 
             var forward = Tree(controller, "Standing", "Speed");
             forward.AddChild(pick.idle, 0f);
@@ -168,9 +173,17 @@ namespace LastDelivery.EditorTools
             locomotion.AddChild(stand, 0f);
             locomotion.AddChild(crouch, HumanoidBody.CrouchPoseThreshold);
             locomotion.AddChild(low, 1f);
+            Motion root = locomotion;
+            if (pick.sit != null)
+            {
+                var seated = Tree(controller, "Seated Or Not", "Seated");
+                seated.AddChild(locomotion, 0f);
+                seated.AddChild(pick.sit, 1f);
+                root = seated;
+            }
 
             var state = machine.AddState("Locomotion");
-            state.motion = locomotion;
+            state.motion = root;
             state.speedParameterActive = true;
             state.speedParameter = "Pace";
             state.iKOnFeet = true;

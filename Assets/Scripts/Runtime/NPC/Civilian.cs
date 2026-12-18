@@ -32,6 +32,7 @@ namespace LastDelivery.NPC
         bool IBodyPose.Aiming => false;
         Vector3? IBodyPose.LookTarget => null;
         bool IBodyPose.IsDead => damageable != null && damageable.IsDead;
+        bool IBodyPose.Seated => false;
 
         void Awake()
         {

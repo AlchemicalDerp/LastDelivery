@@ -139,6 +139,7 @@ namespace LastDelivery.Player
             ? cameraTarget.position + lookAngles.Rotation * Vector3.forward * 10f
             : (Vector3?)null;
         bool IBodyPose.IsDead => State == EnzoState.Dead;
+        bool IBodyPose.Seated => false;
 
         float Radius => controller.radius;
         static int CoverMask => (1 << Gunfire.DefaultLayer) | (1 << Gunfire.EnvironmentLayer) | (1 << Gunfire.VehiclesLayer);
