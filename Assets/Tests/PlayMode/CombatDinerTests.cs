@@ -405,6 +405,7 @@ namespace LastDelivery.Tests
             var hips = body.Animator.GetBoneTransform(HumanBodyBones.Hips);
             var head = body.Animator.GetBoneTransform(HumanBodyBones.Head);
             float headBefore = head.position.y;
+            Assert.That(body.GetComponentsInChildren<CharacterJoint>(), Is.Empty, "Joints wait for death, so they bend around the pose he dies in.");
             gunman.Damageable.ApplyDamage(new DamageInfo
             {
                 amount = 1000f, point = head.position, direction = -gunman.transform.forward, force = 5f,
@@ -412,6 +413,7 @@ namespace LastDelivery.Tests
             yield return null;
             yield return null;
             Assert.That(body.IsLimp, Is.True);
+            Assert.That(body.GetComponentsInChildren<CharacterJoint>().Length, Is.EqualTo(body.Bodies.Count - 1), "Every body but the hips hangs from another.");
             Assert.That(body.Animator.enabled, Is.False);
             Assert.That(body.Bodies.All(b => !b.isKinematic), Is.True);
             Assert.That(body.Parts.All(c => c.enabled && c.gameObject.layer == HumanoidBody.RagdollLayer), Is.True);
@@ -425,6 +427,45 @@ namespace LastDelivery.Tests
                 bool blocked = Gunfire.Raycast(from, Vector3.down, 2.2f, Gunfire.ShotMask, null, out RaycastHit hit) &&
                                hit.collider.transform.IsChildOf(gunman.transform);
                 Assert.That(blocked, Is.False, $"{part.name} doesn't stop a bullet.");
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator CrouchedMenDropWhereTheyDie()
+        {
+            director.enabled = false;
+            foreach (string which in new[] { "booth, 1", "booth, 2" })
+            {
+                var gunman = EnemyBrain.All.First(e => e.name.Contains(which));
+                var body = gunman.GetComponentInChildren<HumanoidBody>();
+                gunman.enabled = false;
+                body.CrouchOverride = 1f;
+                yield return new WaitForSeconds(0.8f);
+                var hips = body.Animator.GetBoneTransform(HumanBodyBones.Hips);
+                var head = body.Animator.GetBoneTransform(HumanBodyBones.Head);
+                Vector3 start = hips.position;
+                gunman.Damageable.ApplyDamage(new DamageInfo
+                {
+                    amount = 1000f, point = head.position, direction = -gunman.transform.forward, force = 5f,
+                });
+                float topSpeed = 0f, rise = 0f, travel = 0f;
+                float until = Time.time + 2f;
+                while (Time.time < until)
+                {
+                    yield return new WaitForFixedUpdate();
+                    if (!body.IsLimp)
+                        continue;
+                    foreach (var b in body.Bodies)
+                        topSpeed = Mathf.Max(topSpeed, b.linearVelocity.magnitude);
+                    rise = Mathf.Max(rise, hips.position.y - start.y);
+                    Vector3 moved = hips.position - start;
+                    travel = Mathf.Max(travel, new Vector2(moved.x, moved.z).magnitude);
+                }
+                Report($"Crouched death {which}: top speed (m/s), hips rise, hips travel (m)", topSpeed, rise, travel);
+                Assert.That(body.IsLimp, Is.True);
+                Assert.That(topSpeed, Is.LessThan(6f), $"{which}: no body part is flung.");
+                Assert.That(rise, Is.LessThan(0.3f), $"{which}: he doesn't jump up when he dies.");
+                Assert.That(travel, Is.LessThan(1.5f), $"{which}: he drops where he was.");
             }
         }
 

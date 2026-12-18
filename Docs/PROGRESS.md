@@ -334,6 +334,33 @@ Added at the owner's request after the Milestone 3 review. The model is the owne
 - Play the build: walk, run, sprint, crouch (C), take cover (Q), aim (right mouse), and shoot the gunmen to see them fall.
 - Screenshots are in the PC's `Logs/` folder: `shot-diner-normal-*.png` and `shot-street-normal-*.png`.
 
+### Review round 1: Mixamo clips, crouched ragdolls
+
+The owner liked the model and asked for two changes: use five Mixamo animations they downloaded, and stop crouched men launching into the air when they die.
+
+**Mixamo clips**
+- The files live in `Assets/ThirdParty/Mixamo/`, which is gitignored (see Decisions). Each is an animation-only Mixamo download with its own humanoid avatar, so Unity retargets it onto our model.
+- Import rules (`CharacterModelImporter`): one clip per file, named after the file. Clips loop, except `X_To_Y` transitions. The walks travel forward in the file; the import takes that travel out as root motion, which the animators don't apply, so people walk on the spot and their controllers move them.
+- The animator uses a Mixamo clip wherever its file is there, and the generated clip otherwise:
+
+  | Slot | Mixamo clip | Generated fallback | Native speed |
+  |---|---|---|---|
+  | Walk | `Walking` | `WalkCycle` | 1.83 m/s (0.85) |
+  | Walk backwards | `Walking_Backwards`, on a new `Back` parameter | the walk played in reverse | 1.10 m/s |
+  | Crouched walk | `Crouched_Walking` | `CrouchWalk` | 1.42 m/s (0.85) |
+  | Moving while hiding low | `Crouched_Walking_1` | `CrouchWalk` | 0.94 m/s (0.85) |
+  | Run | none yet | `RunCycle` | 3.0 m/s |
+
+  Native speeds come from Unity's measure of each clip's travel, or from the travel measured in the file. `HumanoidBody` keeps them per character so Pace matches each clip's stride.
+- `Idle_To_Running` is a one-off start, not a loop, so it is imported but not used. A Mixamo **Running** loop would replace the stiff generated run; an **Idle** and a **Crouch Idle** would replace the still poses, and a **Sitting** clip would let the booth gunmen sit.
+- After adding or removing Mixamo files, run Configure Project and the three scene builders again: the controller and the scenes record which clips are in use.
+
+**Crouched ragdolls launching**
+- Cause: the ragdoll joints were made when the scene was built, so their limits were measured from the T-pose. A crouch bends the knees and hips far past those limits, so on death the joints snapped the legs straight and threw the body up.
+- Fix: the joints are now made at the moment of death, so their limits sit around the pose the man dies in, with each joint's twist axis along its bone. Bodies that start inside a bench or table are pushed out at no more than 1 m/s, and the killing shot can give the part it hits at most 2.5 m/s.
+
+**Tests.** New in edit mode: the Mixamo files import as humanoid clips with a T-pose avatar, and each walk fits the model (head height, feet on the ground, on the spot); backwards and Mixamo pace maths. The controller test now expects the clips found on the machine. New in play mode: two crouched gunmen are killed, and no body part may pass 6 m/s, nor the hips rise 0.3 m or slide 1.5 m; ragdoll joints exist only after death.
+
 ## Blockers
 
 None.
@@ -341,7 +368,7 @@ None.
 ## Decisions
 
 - **Unity project at the repo root.** `Assets/`, `Packages/` and `ProjectSettings/` sit beside `Docs/` and `Tools/`, matching the paths in DESIGN.md (`Assets/Data`, `Assets/Tests`, `/Tools`).
-- **Asset Store packs stay out of git.** The repo is public, and the Asset Store license doesn't allow redistributing store assets. Put every store pack under `Assets/ThirdParty/AssetStore/`, which is gitignored. Record each pack and its version in the table below so anyone can re-import it. Free assets with an open license (CC0, CC-BY) may be committed under `Assets/ThirdParty/Open/`, with their license file next to them.
+- **Asset Store packs and Mixamo files stay out of git.** The repo is public, and neither the Asset Store license nor Mixamo's terms allow sharing the files themselves (using them in the game is fine). Put every store pack under `Assets/ThirdParty/AssetStore/` and Mixamo animations under `Assets/ThirdParty/Mixamo/`; both are gitignored. Record each pack or file in the table below so anyone can fetch it again. Free assets with an open license (CC0, CC-BY) may be committed under `Assets/ThirdParty/Open/`, with their license file next to them.
 - **Unity 6.7 LTS instead of 6.3 LTS.** URP in 6.3 has neither screen-space reflections nor volumetric fog. URP 17.7 (Unity 6.7, LTS since 9 Dec 2026) adds a built-in SSR renderer feature. Fog is still missing (URP 17.7 has an unreleased fog feature compiled out behind a define), so we wrote our own fog renderer feature rather than pulling in third-party code.
 - **URP 6.7 gotchas** (all handled in `ProjectSetup` and `GreyboxKit`, with tests):
   - Several pipeline settings have no public setter, so they're set through the asset's serialized fields.
@@ -365,11 +392,17 @@ None.
 - **Deferred to Milestone 4:** GPU Resident Drawer and Adaptive Probe Volumes. They pay off with a full district of static geometry, not a single street.
 - **OpenStreetMap attribution.** OSM data is under the ODbL license, so the game's credits must say "© OpenStreetMap contributors" once map import uses it (Milestone 4).
 
-### Asset Store packs in use
+### Third-party assets in use (not in git)
 
-| Pack | Publisher | Version | Used for |
+| Asset | Source | Version | Used for |
 |---|---|---|---|
-| *(none yet)* | | | |
+| `Walking.fbx` | Mixamo, "Walking", without skin, 60 fps | downloaded Dec 2026 | standing walk |
+| `Walking_Backwards.fbx` | Mixamo, "Walking Backwards", without skin, 60 fps | downloaded Dec 2026 | walking backwards |
+| `Crouched_Walking.fbx` | Mixamo, "Crouched Walking", without skin, 60 fps | downloaded Dec 2026 | crouched walk |
+| `Crouched_Walking_1.fbx` | Mixamo, a lower "Crouched Walking", without skin, 60 fps | downloaded Dec 2026 | moving while hiding low |
+| `Idle_To_Running.fbx` | Mixamo, "Idle To Running", without skin, 60 fps | downloaded Dec 2026 | imported, not used yet |
+
+Without these files the animator falls back to the clips generated with the model, and the Mixamo tests are skipped.
 
 ## Open questions on DESIGN.md
 
@@ -406,3 +439,4 @@ Things that have to be done by hand in the editor or outside the repo.
    To rebuild the character FBX from its source (Blender 4.2+, or Python with the `bpy` module), run `python make_fbx.py -- ../Male178.fbx` in `Assets/Art/Characters/Male178/Source~/`.
 5. **Perf runs** now open the vehicle track by default. Add `-ld-scene Combat_Diner` or `-ld-scene Foundation_Weather` to measure the others.
 6. **Measure the Normal preset on a mid-range GPU** (roughly RTX 3060 or RX 6600 class) when one is available, using the perf-run command above.
+7. **Mixamo animations** (each copy of the project needs this once; the files aren't in git): copy `Walking.fbx`, `Walking_Backwards.fbx`, `Crouched_Walking.fbx`, `Crouched_Walking_1.fbx` and `Idle_To_Running.fbx` into `Assets/ThirdParty/Mixamo/`, then run Configure Project and the three scene builders (step 4). New downloads: FBX for Unity, without skin, 60 fps, not in place.

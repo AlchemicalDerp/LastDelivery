@@ -14,6 +14,12 @@
 /[Aa]ssets/ThirdParty/AssetStore/
 /[Aa]ssets/ThirdParty/AssetStore.meta
 
+# Mixamo animations: free to use in a game, but not to share as files, so each copy adds its own.
+# The animator uses the generated clips when this folder is empty. See Docs/PROGRESS.md.
+/[Aa]ssets/ThirdParty/Mixamo/
+/[Aa]ssets/ThirdParty/Mixamo.meta
+/[Aa]ssets/ThirdParty.meta
+
 # Unity crash reports, generated files and plugin caches
 /[Aa]ssets/Plugins/Editor/JetBrains*
 /[Aa]ssets/AssetStoreTools*

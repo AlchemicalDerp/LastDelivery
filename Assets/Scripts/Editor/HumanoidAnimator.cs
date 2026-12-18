@@ -11,10 +11,13 @@ namespace LastDelivery.EditorTools
     /// <summary>
     /// Builds the people's animator controller from the model's clips. One state, a blend on Crouch
     /// between three blends on Speed:
-    ///   standing: idle, walk, run;  crouched: crouch, crouch walk;  hiding low: cover, crouch walk.
-    /// Pace scales playback so the feet keep up with the ground. The base layer runs IK, which
-    /// <see cref="HumanoidBody"/> uses for the hands and the head. Rebuilt in place, so the asset
-    /// keeps its GUID and the scenes their reference.
+    ///   standing: idle, walk, run (and, on Back, idle and walking backwards);
+    ///   crouched: crouch, crouch walk;  hiding low: cover, low crouch walk.
+    /// The moving clips come from Mixamo files in <see cref="MixamoFolder"/> when they're there (kept
+    /// out of git), otherwise from the clips generated with the model. Pace scales playback so the
+    /// feet keep up with the ground. The base layer runs IK, which <see cref="HumanoidBody"/> uses for
+    /// the hands and the head. Rebuilt in place, so the asset keeps its GUID and the scenes their
+    /// reference.
     /// </summary>
     public static class HumanoidAnimator
     {
@@ -24,6 +27,67 @@ namespace LastDelivery.EditorTools
         {
             "Pose_Standing", "WalkCycle", "RunCycle", "Pose_Crouch", "CrouchWalk", "Pose_Cover",
         };
+
+        public const string MixamoFolder = CharacterModelImporter.MixamoFolder;
+
+        /// <summary>Mixamo files the controller uses when present, each standing in for a generated clip.</summary>
+        public static readonly string[] MixamoClips =
+        {
+            "Walking", "Walking_Backwards", "Crouched_Walking", "Crouched_Walking_1", "Idle_To_Running",
+        };
+
+        /// <summary>Ground speeds of the Mixamo clips, measured from their root travel, for when Unity reports none.</summary>
+        static readonly Dictionary<string, float> MixamoSpeeds = new Dictionary<string, float>
+        {
+            { "Walking", 1.83f }, { "Walking_Backwards", 1.10f }, { "Crouched_Walking", 1.42f }, { "Crouched_Walking_1", 0.94f },
+        };
+
+        /// <summary>The clips the controller plays, and the ground speeds they were made at.</summary>
+        public sealed class Selection
+        {
+            public AnimationClip idle, walk, run, crouch, crouchWalk, cover, lowWalk, back;
+            public HumanoidBody.Gait gait;
+        }
+
+        /// <summary>The clip in a Mixamo file, or null when the file isn't there.</summary>
+        public static AnimationClip Mixamo(string name) =>
+            AssetDatabase.LoadAllAssetsAtPath(MixamoFolder + name + ".fbx").OfType<AnimationClip>()
+                .FirstOrDefault(c => !c.name.StartsWith("__preview__"));
+
+        /// <summary>Picks the clips: Mixamo's where there are, the model's own otherwise. Null if the model is missing some.</summary>
+        public static Selection Choose()
+        {
+            var clips = ModelClips(HumanoidKit.ModelPath);
+            if (RequiredClips.Any(c => !clips.ContainsKey(c)))
+                return null;
+            var generated = HumanoidBody.Gait.Generated;
+            var pick = new Selection
+            {
+                idle = clips["Pose_Standing"], run = clips["RunCycle"], crouch = clips["Pose_Crouch"], cover = clips["Pose_Cover"],
+                gait = generated,
+            };
+            pick.walk = Either("Walking", clips["WalkCycle"], generated.walk, out pick.gait.walk);
+            pick.crouchWalk = Either("Crouched_Walking", clips["CrouchWalk"], generated.crouchWalk, out pick.gait.crouchWalk);
+            pick.lowWalk = Either("Crouched_Walking_1", clips["CrouchWalk"], generated.lowWalk, out pick.gait.lowWalk);
+            pick.back = Either("Walking_Backwards", null, 0f, out pick.gait.back);
+            return pick;
+        }
+
+        static AnimationClip Either(string mixamo, AnimationClip fallback, float fallbackSpeed, out float speed)
+        {
+            var clip = Mixamo(mixamo);
+            if (clip == null)
+            {
+                speed = fallbackSpeed;
+                return fallback;
+            }
+            float measured = new Vector2(clip.averageSpeed.x, clip.averageSpeed.z).magnitude;
+            speed = measured > 0.2f ? measured : MixamoSpeeds[mixamo];
+            return clip;
+        }
+
+        /// <summary>The ground speeds of the clips the controller plays now, for <see cref="HumanoidBody"/>.</summary>
+        public static HumanoidBody.Gait CurrentGait() => Choose()?.gait ?? HumanoidBody.Gait.Generated;
 
         public static AnimatorController Load() => AssetDatabase.LoadAssetAtPath<AnimatorController>(ControllerPath);
 
@@ -46,6 +110,10 @@ namespace LastDelivery.EditorTools
                 Debug.LogWarning($"[Characters] {HumanoidKit.ModelPath} is missing clips {string.Join(", ", missing)}; people stay greybox.");
                 return null;
             }
+            var pick = Choose();
+            Debug.Log($"[Characters] Animator clips: walk {pick.walk.name} ({pick.gait.walk:F2} m/s), crouch walk {pick.crouchWalk.name} " +
+                $"({pick.gait.crouchWalk:F2}), low walk {pick.lowWalk.name} ({pick.gait.lowWalk:F2}), " +
+                $"backwards {(pick.back != null ? $"{pick.back.name} ({pick.gait.back:F2})" : "walk reversed")}.");
 
             EnsureFolder("Assets/Data/Characters");
             var controller = Load() ?? AnimatorController.CreateAnimatorControllerAtPath(ControllerPath);
@@ -64,19 +132,31 @@ namespace LastDelivery.EditorTools
             controller.AddParameter(new AnimatorControllerParameter { name = "Speed", type = AnimatorControllerParameterType.Float });
             controller.AddParameter(new AnimatorControllerParameter { name = "Crouch", type = AnimatorControllerParameterType.Float });
             controller.AddParameter(new AnimatorControllerParameter { name = "Pace", type = AnimatorControllerParameterType.Float, defaultFloat = 1f });
+            controller.AddParameter(new AnimatorControllerParameter { name = "Back", type = AnimatorControllerParameterType.Float });
 
-            var stand = Tree(controller, "Standing", "Speed");
-            stand.AddChild(clips["Pose_Standing"], 0f);
-            stand.AddChild(clips["WalkCycle"], HumanoidBody.WalkThreshold);
-            stand.AddChild(clips["RunCycle"], HumanoidBody.RunThreshold);
+            var forward = Tree(controller, "Standing", "Speed");
+            forward.AddChild(pick.idle, 0f);
+            forward.AddChild(pick.walk, HumanoidBody.WalkThreshold);
+            forward.AddChild(pick.run, HumanoidBody.RunThreshold);
+            Motion stand = forward;
+            if (pick.back != null)
+            {
+                var backing = Tree(controller, "Backing", "Speed");
+                backing.AddChild(pick.idle, 0f);
+                backing.AddChild(pick.back, HumanoidBody.WalkThreshold);
+                var either = Tree(controller, "Standing Either Way", "Back");
+                either.AddChild(forward, 0f);
+                either.AddChild(backing, 1f);
+                stand = either;
+            }
 
             var crouch = Tree(controller, "Crouched", "Speed");
-            crouch.AddChild(clips["Pose_Crouch"], 0f);
-            crouch.AddChild(clips["CrouchWalk"], HumanoidBody.WalkThreshold);
+            crouch.AddChild(pick.crouch, 0f);
+            crouch.AddChild(pick.crouchWalk, HumanoidBody.WalkThreshold);
 
             var low = Tree(controller, "Hiding Low", "Speed");
-            low.AddChild(clips["Pose_Cover"], 0f);
-            low.AddChild(clips["CrouchWalk"], HumanoidBody.WalkThreshold);
+            low.AddChild(pick.cover, 0f);
+            low.AddChild(pick.lowWalk, HumanoidBody.WalkThreshold);
 
             var locomotion = Tree(controller, "Locomotion", "Crouch");
             locomotion.AddChild(stand, 0f);
@@ -98,6 +178,17 @@ namespace LastDelivery.EditorTools
             EditorUtility.SetDirty(controller);
             AssetDatabase.SaveAssets();
             return controller;
+        }
+
+        /// <summary>Every clip under a blend tree, however deep.</summary>
+        public static IEnumerable<AnimationClip> ClipsUnder(Motion motion)
+        {
+            if (motion is AnimationClip clip)
+                yield return clip;
+            else if (motion is BlendTree tree)
+                foreach (var child in tree.children)
+                    foreach (var c in ClipsUnder(child.motion))
+                        yield return c;
         }
 
         static BlendTree Tree(AnimatorController controller, string name, string parameter)

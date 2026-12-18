@@ -1,14 +1,20 @@
 using System.Linq;
 using LastDelivery.Characters;
 using LastDelivery.Combat;
+using LastDelivery.EditorTools;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEditor.Animations;
 using UnityEngine;
+using UnityEngine.Animations;
+using UnityEngine.Playables;
 
 namespace LastDelivery.Tests
 {
-    /// <summary>The rigged model, its clips, the people's animator, the ragdoll layer and the pace maths.</summary>
+    /// <summary>
+    /// The rigged model, its clips, the people's animator, the ragdoll layer and the pace maths. The
+    /// Mixamo tests are skipped on a copy without the Mixamo files (they're kept out of git).
+    /// </summary>
     public class CharacterTests
     {
         const string ModelPath = "Assets/Art/Characters/Male178/Male178.fbx";
@@ -76,7 +82,7 @@ namespace LastDelivery.Tests
             var controller = AssetDatabase.LoadAssetAtPath<AnimatorController>(ControllerPath);
             Assert.That(controller, Is.Not.Null, ControllerPath);
             var names = controller.parameters.Select(p => p.name).ToArray();
-            Assert.That(names, Is.EquivalentTo(new[] { "Speed", "Crouch", "Pace" }));
+            Assert.That(names, Is.EquivalentTo(new[] { "Speed", "Crouch", "Pace", "Back" }));
             Assert.That(controller.layers[0].iKPass, Is.True);
             var state = controller.layers[0].stateMachine.defaultState;
             Assert.That(state, Is.Not.Null);
@@ -86,8 +92,118 @@ namespace LastDelivery.Tests
             Assert.That(tree, Is.Not.Null);
             Assert.That(tree.blendParameter, Is.EqualTo("Crouch"));
             Assert.That(tree.children.Select(c => c.threshold).ToArray(), Is.EqualTo(new[] { 0f, HumanoidBody.CrouchPoseThreshold, 1f }));
-            var used = tree.children.SelectMany(c => ((BlendTree)c.motion).children).Select(c => c.motion.name).Distinct().ToArray();
-            Assert.That(used, Is.EquivalentTo(Clips));
+
+            // The clips it plays are the ones on this machine: Mixamo's where the files are there.
+            var pick = HumanoidAnimator.Choose();
+            Assert.That(pick, Is.Not.Null);
+            var expected = new[] { pick.idle, pick.walk, pick.run, pick.crouch, pick.crouchWalk, pick.cover, pick.lowWalk, pick.back }
+                .Where(c => c != null).Select(c => c.name).Distinct().ToArray();
+            var used = HumanoidAnimator.ClipsUnder(tree).Select(c => c != null ? c.name : "(missing)").Distinct().ToArray();
+            Assert.That(used, Is.EquivalentTo(expected), "Rebuild with ProjectSetup.ConfigureProject after adding or removing Mixamo files.");
+            var standing = (BlendTree)tree.children[0].motion;
+            if (pick.back != null)
+            {
+                Assert.That(standing.blendParameter, Is.EqualTo("Back"));
+                Assert.That(HumanoidAnimator.ClipsUnder(standing.children[1].motion).Select(c => c.name), Contains.Item(pick.back.name));
+            }
+            else
+            {
+                Assert.That(standing.blendParameter, Is.EqualTo("Speed"));
+            }
+        }
+
+        static string[] PresentMixamo()
+        {
+            var present = HumanoidAnimator.MixamoClips.Where(n => AssetImporter.GetAtPath(HumanoidAnimator.MixamoFolder + n + ".fbx") != null).ToArray();
+            if (present.Length == 0)
+                Assert.Ignore($"No Mixamo files in {HumanoidAnimator.MixamoFolder}; the generated clips are used.");
+            return present;
+        }
+
+        [Test]
+        public void MixamoFilesImportAsHumanoidClips()
+        {
+            foreach (string name in PresentMixamo())
+            {
+                string path = HumanoidAnimator.MixamoFolder + name + ".fbx";
+                var importer = (ModelImporter)AssetImporter.GetAtPath(path);
+                Assert.That(importer.animationType, Is.EqualTo(ModelImporterAnimationType.Human), path);
+                var avatar = AssetDatabase.LoadAllAssetsAtPath(path).OfType<Avatar>().FirstOrDefault();
+                Assert.That(avatar != null && avatar.isValid && avatar.isHuman, Is.True, $"{path} has a humanoid avatar.");
+                var clip = HumanoidAnimator.Mixamo(name);
+                Assert.That(clip, Is.Not.Null, path);
+                Assert.That(clip.name, Is.EqualTo(name));
+                Assert.That(clip.isHumanMotion, Is.True, name);
+                Assert.That(clip.isLooping, Is.EqualTo(CharacterModelImporter.Loops(name)), name);
+                Debug.Log($"[Measure] Mixamo {name}: {clip.length:0.000} s, average speed {clip.averageSpeed:F3}");
+
+                // Unity builds the avatar from the file's default pose, which has to be the T-pose.
+                var model = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(path));
+                try
+                {
+                    var bones = model.GetComponentsInChildren<Transform>().GroupBy(t => t.name.Substring(t.name.LastIndexOf(':') + 1))
+                        .ToDictionary(g => g.Key, g => g.First());
+                    Assert.That(Mathf.Abs(bones["LeftHand"].position.y - bones["LeftArm"].position.y), Is.LessThan(0.1f),
+                        $"{name}: arms level in the default pose. Hand {bones["LeftHand"].position:F3}, arm {bones["LeftArm"].position:F3}");
+                }
+                finally
+                {
+                    Object.DestroyImmediate(model);
+                }
+            }
+        }
+
+        [Test]
+        public void MixamoClipsFitTheModel()
+        {
+            var present = PresentMixamo();
+            var model = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(ModelPath));
+            var animator = model.GetComponent<Animator>();
+            try
+            {
+                Assert.That(animator != null && animator.isHuman, Is.True);
+                animator.applyRootMotion = false;
+                var head = model.GetComponentsInChildren<Transform>().First(t => t.name.EndsWith("HeadTop_End"));
+                var leftFoot = animator.GetBoneTransform(HumanBodyBones.LeftFoot);
+                var rightFoot = animator.GetBoneTransform(HumanBodyBones.RightFoot);
+                foreach (string name in present.Where(n => n != "Idle_To_Running"))
+                {
+                    var clip = HumanoidAnimator.Mixamo(name);
+                    var graph = PlayableGraph.Create(name);
+                    try
+                    {
+                        var output = AnimationPlayableOutput.Create(graph, "Out", animator);
+                        var play = AnimationClipPlayable.Create(graph, clip);
+                        play.SetApplyFootIK(false);
+                        output.SetSourcePlayable(play);
+                        float lowestTop = float.MaxValue, highestTop = 0f, lowestFoot = float.MaxValue, drift = 0f;
+                        for (int i = 0; i < 8; i++)
+                        {
+                            play.SetTime(clip.length * i / 8f);
+                            graph.Evaluate();
+                            float top = head.position.y - model.transform.position.y;
+                            lowestTop = Mathf.Min(lowestTop, top);
+                            highestTop = Mathf.Max(highestTop, top);
+                            lowestFoot = Mathf.Min(lowestFoot, Mathf.Min(leftFoot.position.y, rightFoot.position.y) - model.transform.position.y);
+                            Vector3 hips = animator.GetBoneTransform(HumanBodyBones.Hips).position - model.transform.position;
+                            drift = Mathf.Max(drift, new Vector2(hips.x, hips.z).magnitude);
+                        }
+                        Debug.Log($"[Measure] Mixamo {name} on the model: head top {lowestTop:0.000}-{highestTop:0.000}, lowest foot {lowestFoot:0.000}, hips off centre {drift:0.000}");
+                        bool crouched = name.StartsWith("Crouched");
+                        Assert.That(highestTop, crouched ? Is.InRange(0.8f, 1.65f) : Is.InRange(1.6f, 1.9f), $"{name}: head height.");
+                        Assert.That(lowestFoot, Is.InRange(-0.05f, 0.2f), $"{name}: feet on the ground.");
+                        Assert.That(drift, Is.LessThan(0.35f), $"{name}: walks on the spot.");
+                    }
+                    finally
+                    {
+                        graph.Destroy();
+                    }
+                }
+            }
+            finally
+            {
+                Object.DestroyImmediate(model);
+            }
         }
 
         [Test]
@@ -110,11 +226,30 @@ namespace LastDelivery.Tests
         [Test]
         public void PaceKeepsTheFeetWithTheGround()
         {
-            Assert.That(HumanoidBody.Pace(HumanoidBody.WalkClipSpeed, 0f), Is.EqualTo(1f).Within(1e-4f));
-            Assert.That(HumanoidBody.Pace(HumanoidBody.RunThreshold, 0f), Is.EqualTo(HumanoidBody.RunThreshold / HumanoidBody.RunClipSpeed).Within(1e-4f));
-            Assert.That(HumanoidBody.Pace(6f, 0f), Is.EqualTo(HumanoidBody.MaxPace), "Sprinting caps the cadence.");
-            Assert.That(HumanoidBody.Pace(0f, 0f), Is.EqualTo(HumanoidBody.MinPace), "Standing still never freezes the clip.");
-            Assert.That(HumanoidBody.Pace(1f, 1f), Is.EqualTo(1f / HumanoidBody.CrouchWalkClipSpeed).Within(1e-4f));
+            var g = HumanoidBody.Gait.Generated;
+            Assert.That(HumanoidBody.Pace(g.walk, 0f, 0f, g), Is.EqualTo(1f).Within(1e-4f));
+            Assert.That(HumanoidBody.Pace(HumanoidBody.RunThreshold, 0f, 0f, g), Is.EqualTo(HumanoidBody.RunThreshold / g.run).Within(1e-4f));
+            Assert.That(HumanoidBody.Pace(6f, 0f, 0f, g), Is.EqualTo(HumanoidBody.MaxPace), "Sprinting caps the cadence.");
+            Assert.That(HumanoidBody.Pace(0f, 0f, 0f, g), Is.EqualTo(HumanoidBody.MinPace), "Standing still never freezes the clip.");
+            Assert.That(HumanoidBody.Pace(1f, 1f, 0f, g), Is.EqualTo(1f / g.lowWalk).Within(1e-4f));
+
+            // Mixamo's clips walk at their own speeds.
+            var m = new HumanoidBody.Gait { walk = 1.83f, run = 3f, crouchWalk = 1.42f, lowWalk = 0.94f, back = 1.1f };
+            Assert.That(HumanoidBody.Pace(1.5f, 0f, 0f, m), Is.EqualTo(1.5f / 1.83f).Within(1e-4f));
+            Assert.That(HumanoidBody.Pace(1.1f, 0f, 1f, m), Is.EqualTo(1f).Within(1e-4f), "Walking backwards at its own speed.");
+            Assert.That(HumanoidBody.Pace(1.2f, HumanoidBody.CrouchPoseThreshold, 0f, m), Is.EqualTo(1.2f / 1.42f).Within(1e-4f));
+            Assert.That(HumanoidBody.Pace(0.94f, 1f, 0f, m), Is.EqualTo(1f).Within(1e-4f), "Moving low.");
+        }
+
+        [Test]
+        public void TheWalkRunsBackwardsOnlyWithoutABackwardsClip()
+        {
+            var g = HumanoidBody.Gait.Generated;
+            var m = new HumanoidBody.Gait { walk = 1.83f, run = 3f, crouchWalk = 1.42f, lowWalk = 0.94f, back = 1.1f };
+            Assert.That(HumanoidBody.Reversed(1f, 0f, g), Is.True, "No backwards clip: the walk plays in reverse.");
+            Assert.That(HumanoidBody.Reversed(1f, 0f, m), Is.False, "The backwards clip plays forwards.");
+            Assert.That(HumanoidBody.Reversed(1f, 1f, m), Is.True, "Crouched, the crouch walk plays in reverse.");
+            Assert.That(HumanoidBody.Reversed(0f, 0f, g), Is.False);
         }
 
         [Test]

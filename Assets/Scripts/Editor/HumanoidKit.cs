@@ -68,11 +68,12 @@ namespace LastDelivery.EditorTools
             var bones = new Bones(animator, model.transform);
             AddHat(character, bones, outfit.hat, layer);
             var bodies = new List<Rigidbody>();
+            var joints = new List<HumanoidBody.JointSpec>();
             var parts = new List<Collider>();
-            BuildRagdoll(character, bones, layer, damageable, bodies, parts);
+            BuildRagdoll(character, bones, layer, damageable, bodies, joints, parts);
 
             var body = model.AddComponent<HumanoidBody>();
-            body.Configure(animator, weaponView, bodies.ToArray(), parts.ToArray(), liveParts);
+            body.Configure(animator, weaponView, HumanoidAnimator.CurrentGait(), bodies.ToArray(), joints.ToArray(), parts.ToArray(), liveParts);
             if (!liveParts)
                 foreach (var part in parts)
                     part.enabled = false;
@@ -152,7 +153,7 @@ namespace LastDelivery.EditorTools
         }
 
         static void BuildRagdoll(Transform character, Bones bones, int layer, Damageable damageable,
-            List<Rigidbody> bodies, List<Collider> parts)
+            List<Rigidbody> bodies, List<HumanoidBody.JointSpec> joints, List<Collider> parts)
         {
             var rigid = new Dictionary<HumanBodyBones, Rigidbody>();
             Vector3 up = character.up;
@@ -170,16 +171,16 @@ namespace LastDelivery.EditorTools
             }
 
             // Pelvis and chest are boxes set square to the character, head a sphere above the head bone.
-            rigid[HumanBodyBones.Hips] = Body(hips, 12f, null, 0f, 0f, bodies);
+            rigid[HumanBodyBones.Hips] = Body(hips, 12f, null, Vector3.zero, 0f, 0f, bodies, joints);
             parts.Add(Box(hips, "Pelvis", hips.position + up * 0.02f, upright, new Vector3(0.32f, 0.24f, 0.22f), layer, damageable, HitZone.Body));
 
             Vector3 chestBottom = (spine != null ? spine.position : hips.position + up * 0.1f);
             Vector3 chestCenter = (chestBottom + neck.position) * 0.5f;
             float chestHeight = Vector3.Distance(chestBottom, neck.position) + 0.04f;
-            rigid[HumanBodyBones.Chest] = Body(chestBone, 18f, rigid[HumanBodyBones.Hips], 25f, 15f, bodies);
+            rigid[HumanBodyBones.Chest] = Body(chestBone, 18f, rigid[HumanBodyBones.Hips], up, 25f, 15f, bodies, joints);
             parts.Add(Box(chestBone, "Chest", chestCenter, upright, new Vector3(0.36f, chestHeight, 0.24f), layer, damageable, HitZone.Body));
 
-            rigid[HumanBodyBones.Head] = Body(head, 5f, rigid[HumanBodyBones.Chest], 40f, 40f, bodies);
+            rigid[HumanBodyBones.Head] = Body(head, 5f, rigid[HumanBodyBones.Chest], up, 40f, 40f, bodies, joints);
             parts.Add(Sphere(head, "Head", head.position + up * 0.09f, 0.11f, layer, damageable, HitZone.Head));
 
             var limbs = new[]
@@ -199,32 +200,35 @@ namespace LastDelivery.EditorTools
                 var end = bones[limb.end];
                 if (bone == null || end == null || !rigid.TryGetValue(limb.parent, out var parent))
                     continue;
-                rigid[limb.bone] = Body(bone, limb.mass, parent, limb.swing, limb.twist, bodies);
                 Vector3 dir = end.position - bone.position;
+                rigid[limb.bone] = Body(bone, limb.mass, parent, dir, limb.swing, limb.twist, bodies, joints);
                 Vector3 tip = end.position + dir.normalized * limb.extend;
                 parts.Add(Capsule(bone, limb.bone.ToString(), bone.position, tip, limb.radius, layer, damageable, HitZone.Limb));
             }
         }
 
-        static Rigidbody Body(Transform bone, float mass, Rigidbody parent, float swing, float twist, List<Rigidbody> bodies)
+        /// <summary>
+        /// A kinematic body on the bone. Its joint is only written down here: <see cref="HumanoidBody"/>
+        /// makes it when the man dies, so the joint's limits sit around the pose he died in.
+        /// </summary>
+        static Rigidbody Body(Transform bone, float mass, Rigidbody parent, Vector3 worldAxis, float swing, float twist,
+            List<Rigidbody> bodies, List<HumanoidBody.JointSpec> joints)
         {
             var rb = bone.gameObject.AddComponent<Rigidbody>();
             rb.mass = mass;
             rb.isKinematic = true;
             rb.linearDamping = 0.05f;
             rb.angularDamping = 0.8f;
+            rb.maxDepenetrationVelocity = HumanoidBody.RagdollDepenetration;
             rb.interpolation = RigidbodyInterpolation.None;
             rb.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
-            if (parent != null)
+            joints.Add(new HumanoidBody.JointSpec
             {
-                var joint = bone.gameObject.AddComponent<CharacterJoint>();
-                joint.connectedBody = parent;
-                joint.enableProjection = true;
-                joint.lowTwistLimit = new SoftJointLimit { limit = -twist };
-                joint.highTwistLimit = new SoftJointLimit { limit = twist };
-                joint.swing1Limit = new SoftJointLimit { limit = swing };
-                joint.swing2Limit = new SoftJointLimit { limit = swing };
-            }
+                parent = parent != null ? bodies.IndexOf(parent) : -1,
+                axis = parent != null ? bone.InverseTransformDirection(worldAxis).normalized : Vector3.zero,
+                swing = swing,
+                twist = twist,
+            });
             bodies.Add(rb);
             return rb;
         }
