@@ -155,6 +155,8 @@ namespace LastDelivery.Tests
                     Assert.That(bones["LeftHand"].position.x, Is.LessThan(bones["LeftArm"].position.x - 0.4f), $"{name}: left arm out to -X. {dump}");
                     Assert.That(bones["RightHand"].position.x, Is.GreaterThan(0.4f), $"{name}: right arm out to +X. {dump}");
                     Assert.That(bones["LeftFoot"].position.y, Is.InRange(0.02f, 0.2f), $"{name}: feet on the ground. {dump}");
+                    if (bones.ContainsKey("LeftToeBase"))
+                        Assert.That(bones["LeftToeBase"].position.y, Is.LessThan(bones["LeftFoot"].position.y - 0.03f), $"{name}: toes down, not up. {dump}");
                     Assert.That(bones["Hips"].position.y, Is.InRange(0.85f, 1.15f), $"{name}: legs straight. {dump}");
                 }
                 finally

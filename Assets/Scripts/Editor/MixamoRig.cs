@@ -16,7 +16,10 @@ namespace LastDelivery.EditorTools
     /// </summary>
     public static class MixamoRig
     {
-        public const string Marker = "LastDelivery:TPose:1";
+        public const string Marker = "LastDelivery:TPose:2";
+
+        /// <summary>Ankle to the ball of the foot in Mixamo's own T-pose: straight ahead, 39 degrees down.</summary>
+        public static readonly Vector3 FootDirection = new Vector3(0f, -Mathf.Sin(39f * Mathf.Deg2Rad), Mathf.Cos(39f * Mathf.Deg2Rad));
 
         /// <summary>Puts every Mixamo file present into a T-pose; returns how many it reimported.</summary>
         public static int EnsureAll()
@@ -149,16 +152,9 @@ namespace LastDelivery.EditorTools
                 }
                 Aim(side + "UpperLeg", side + "LowerLeg", Vector3.down);
                 Aim(side + "LowerLeg", side + "Foot", Vector3.down);
-                // Feet: toes straight ahead, keeping how far they point down.
-                var foot = B(side + "Foot");
-                var toes = B(side + "Toes");
-                if (foot != null && toes != null)
-                {
-                    Vector3 d = toes.position - foot.position;
-                    Vector3 flat = new Vector3(0f, d.y, new Vector2(d.x, d.z).magnitude);
-                    if (flat.sqrMagnitude > 1e-8f)
-                        foot.rotation = Quaternion.FromToRotation(d, flat) * foot.rotation;
-                }
+                // Feet: toes straight ahead and down at Mixamo's rest angle. A file that starts in a
+                // crouch has its ankles bent, so the angle can't be kept from the first frame.
+                Aim(side + "Foot", side + "Toes", FootDirection);
             }
 
             // Stand it on the ground, centred over the origin.
